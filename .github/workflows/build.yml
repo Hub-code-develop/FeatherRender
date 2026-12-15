@@ -1,0 +1,19 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+      - name: 构建并运行测试
+        run: dotnet run --project tests/FeatherRender.Tests/FeatherRender.Tests.csproj -c Release
+      - name: 打包 NuGet
+        run: dotnet pack src/FeatherRender/FeatherRender.csproj -c Release -o artifacts/packages

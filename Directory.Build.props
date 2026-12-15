@@ -1,0 +1,24 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Deterministic>true</Deterministic>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <PropertyGroup>
+    <Version>0.1.0</Version>
+    <Authors>Hub-code-develop</Authors>
+    <Company>Hub-code-develop</Company>
+    <Product>FeatherRender</Product>
+    <Copyright>Copyright (c) 2026 Hub-code-develop</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/Hub-code-develop/FeatherRender</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageProjectUrl>https://github.com/Hub-code-develop/FeatherRender</PackageProjectUrl>
+    <PackageTags>opengl;graphics;software-renderer;rasterizer;csharp;dotnet;glsl</PackageTags>
+  </PropertyGroup>
+</Project>

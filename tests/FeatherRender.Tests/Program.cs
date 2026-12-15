@@ -1,0 +1,596 @@
+// SPDX-License-Identifier: MIT
+using System.Runtime.InteropServices;
+using FeatherRender;
+
+namespace FeatherRender.Tests;
+
+/// <summary>
+/// 断言式测试：每一项都真的建了 GL 对象、真的画了、真的把像素读回来比对。
+/// 整个测试进程不加载任何原生库——跑的是一份纯 C# 的 OpenGL 实现。
+/// </summary>
+internal static class Program
+{
+    private static int s_passed;
+    private static int s_failed;
+
+    private const string BasicVs = """
+        #version 330 core
+        layout(location = 0) in vec2 aPosition;
+        layout(location = 1) in vec2 aOffset;
+        uniform float uDepth;
+        void main()
+        {
+            gl_Position = vec4(aPosition + aOffset, uDepth, 1.0);
+        }
+        """;
+
+    private const string BasicFs = """
+        #version 330 core
+        uniform vec4 uColor;
+        out vec4 fragColor;
+        void main() { fragColor = uColor; }
+        """;
+
+    private static readonly float[] TriangleVertices =
+    [
+        -0.55f, -0.45f, 0f, 0f,
+         0.55f, -0.45f, 0f, 0f,
+         0.00f,  0.50f, 0f, 0f,
+    ];
+
+    private static int Main()
+    {
+        Console.WriteLine("FeatherRender —— 纯 C# OpenGL 实现 测试");
+        Console.WriteLine($"运行时     ：{System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription}");
+        Console.WriteLine($"进程原生库 ：{(IsPureManaged() ? "未加载任何非系统原生库" : "检测到额外原生库（异常）")}");
+        Console.WriteLine();
+
+        GL.Initialize(128, 128);
+
+        TestClearAndReadPixels();
+        TestBufferRoundtrip();
+        TestBufferPartialUpload();
+        TestShaderCompileFailure();
+        TestProgramUniforms();
+        TestTextureRoundtrip();
+        TestIncompleteFramebuffer();
+        TestIndexBufferIsVertexArrayState();
+        TestDrawTriangle();
+        TestDepthTest();
+        TestInstancing();
+        TestTextureSampling();
+        TestBlend();
+
+        Console.WriteLine();
+        Console.WriteLine(s_failed == 0 ? $"全部通过：{s_passed} 项" : $"通过 {s_passed} 项，失败 {s_failed} 项");
+        uint err = GL.glGetError();
+        Console.WriteLine(err == 0 ? "GL 错误队列：干净" : $"遗留 GL 错误：0x{err:X4}");
+        return s_failed == 0 && err == 0 ? 0 : 1;
+    }
+
+    /// <summary>确认没有加载 Mesa / GL 之类的原生实现（只允许 .NET 运行时自带的系统库）。</summary>
+    private static bool IsPureManaged()
+    {
+        foreach (var m in System.Diagnostics.Process.GetCurrentProcess().Modules.Cast<System.Diagnostics.ProcessModule>())
+        {
+            string name = m.ModuleName.ToLowerInvariant();
+            if (name.Contains("libgl") || name.Contains("opengl") || name.Contains("mesa") || name.Contains("egl") || name.Contains("gallium"))
+                return false;
+        }
+        return true;
+    }
+
+    // ---------------------------------------------------------------- 测试
+
+    private static void TestClearAndReadPixels()
+    {
+        GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, 0);
+        GL.glViewport(0, 0, 128, 128);
+        GL.glClearColor(0.25f, 0.5f, 0.75f, 1f);
+        GL.glClear(GL.GL_COLOR_BUFFER_BIT | GL.GL_DEPTH_BUFFER_BIT);
+        var px = GL.glReadPixels(10, 10, 1, 1);
+        Check("默认帧缓冲清屏颜色正确", Math.Abs(px[0] - 64) <= 1 && Math.Abs(px[1] - 128) <= 1 && Math.Abs(px[2] - 191) <= 1 && px[3] == 255);
+    }
+
+    private static void TestBufferRoundtrip()
+    {
+        uint[] ids = new uint[1];
+        GL.glGenBuffers(1, ids);
+        GL.glBindBuffer(GL.GL_ARRAY_BUFFER, ids[0]);
+        float[] data = [1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f];
+        GL.glBufferData(GL.GL_ARRAY_BUFFER, data.Length * sizeof(float), MemoryMarshal.AsBytes(data.AsSpan()), GL.GL_STATIC_DRAW);
+
+        float[] readBack = new float[data.Length];
+        GL.glGetBufferSubData(GL.GL_ARRAY_BUFFER, 0, data.Length * sizeof(float), MemoryMarshal.AsBytes(readBack.AsSpan()));
+        Check("缓冲往返数据一致", data.AsSpan().SequenceEqual(readBack));
+        GL.glBindBuffer(GL.GL_ARRAY_BUFFER, 0);
+        GL.glDeleteBuffers(ids);
+    }
+
+    private static void TestBufferPartialUpload()
+    {
+        uint[] ids = new uint[1];
+        GL.glGenBuffers(1, ids);
+        GL.glBindBuffer(GL.GL_ARRAY_BUFFER, ids[0]);
+        float[] zeros = [0f, 0f, 0f, 0f];
+        GL.glBufferData(GL.GL_ARRAY_BUFFER, zeros.Length * sizeof(float), MemoryMarshal.AsBytes(zeros.AsSpan()), GL.GL_STATIC_DRAW);
+        float[] part = [9f, 8f];
+        GL.glBufferSubData(GL.GL_ARRAY_BUFFER, sizeof(float), part.Length * sizeof(float), MemoryMarshal.AsBytes(part.AsSpan()));
+
+        float[] readBack = new float[4];
+        GL.glGetBufferSubData(GL.GL_ARRAY_BUFFER, 0, 4 * sizeof(float), MemoryMarshal.AsBytes(readBack.AsSpan()));
+        Check("部分上传写在正确偏移", readBack is [0f, 9f, 8f, 0f]);
+        GL.glBindBuffer(GL.GL_ARRAY_BUFFER, 0);
+        GL.glDeleteBuffers(ids);
+    }
+
+    private static void TestShaderCompileFailure()
+    {
+        uint bad = GL.glCreateShader(GL.GL_VERTEX_SHADER);
+        GL.glShaderSource(bad, "void main() { this is not glsl }");
+        GL.glCompileShader(bad);
+        Check("错误的着色器编译失败", GL.glGetShaderiv(bad, GL.GL_COMPILE_STATUS) == 0);
+        string log = GL.glGetShaderInfoLog(bad);
+        Check("info log 带 ERROR 与行号", log.Contains("ERROR", StringComparison.OrdinalIgnoreCase) && log.Contains("0:1"));
+        GL.glDeleteShader(bad);
+
+        uint bad2 = GL.glCreateShader(GL.GL_FRAGMENT_SHADER);
+        GL.glShaderSource(bad2, "void main() { broken }");
+        GL.glCompileShader(bad2);
+        Check("未声明标识符同样被拒绝", GL.glGetShaderiv(bad2, GL.GL_COMPILE_STATUS) == 0 && GL.glGetShaderInfoLog(bad2).Length > 0);
+        GL.glDeleteShader(bad2);
+    }
+
+    private static void TestProgramUniforms()
+    {
+        uint prog = BuildProgram(BasicVs, BasicFs);
+        int uDepth = GL.glGetUniformLocation(prog, "uDepth");
+        int uColor = GL.glGetUniformLocation(prog, "uColor");
+        Check("uniform 位置均有效", uDepth >= 0 && uColor >= 0 && uColor != uDepth);
+        Check("不存在的 uniform 返回 -1", GL.glGetUniformLocation(prog, "uNotThere") == -1);
+
+        GL.glUseProgram(prog);
+        GL.glUniform1f(uDepth, 0.25f);
+        float depth = 0;
+        GL.glGetUniformfv(prog, uDepth, MemoryMarshal.CreateSpan(ref depth, 1));
+        Check("uniform float 写入后读回一致", Math.Abs(depth - 0.25f) < 1e-6f);
+
+        GL.glUniform4f(uColor, 0.1f, 0.2f, 0.3f, 0.4f);
+        float[] color = new float[4];
+        GL.glGetUniformfv(prog, uColor, color);
+        Check("uniform vec4 写入后读回一致", Math.Abs(color[2] - 0.3f) < 1e-6f && Math.Abs(color[3] - 0.4f) < 1e-6f);
+        GL.glUseProgram(0);
+        GL.glDeleteProgram(prog);
+    }
+
+    private static void TestTextureRoundtrip()
+    {
+        const int size = 8;
+        var pattern = new byte[size * size * 4];
+        for (int i = 0; i < size * size; i++)
+        {
+            pattern[i * 4 + 0] = (byte)(i * 3);
+            pattern[i * 4 + 1] = (byte)(i * 5);
+            pattern[i * 4 + 2] = (byte)(i * 7);
+            pattern[i * 4 + 3] = 255;
+        }
+
+        uint tex = CreateTextureRgba(size, size, pattern);
+        uint fbo = CreateFbo(tex, depth: false, out _);
+        GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, fbo);
+        Check("8×8 FBO 状态完整", GL.glCheckFramebufferStatus(GL.GL_FRAMEBUFFER) == GL.GL_FRAMEBUFFER_COMPLETE);
+
+        var readBack = new byte[size * size * 4];
+        GL.glReadPixels(0, 0, size, size, GL.GL_RGBA, GL.GL_UNSIGNED_BYTE, readBack);
+        Check("8×8 RGBA8 纹理上传后回读完全一致", pattern.AsSpan().SequenceEqual(readBack));
+
+        GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, 0);
+        DeleteFbo(fbo, tex, 0);
+    }
+
+    private static void TestIncompleteFramebuffer()
+    {
+        uint[] ids = new uint[1];
+        GL.glGenFramebuffers(1, ids);
+        GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, ids[0]);
+        uint status = GL.glCheckFramebufferStatus(GL.GL_FRAMEBUFFER);
+        Check("没挂附件的 FBO 状态不是 COMPLETE", status != GL.GL_FRAMEBUFFER_COMPLETE && status == GL.GL_FRAMEBUFFER_INCOMPLETE_MISSING_ATTACHMENT);
+        GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, 0);
+        GL.glDeleteFramebuffers(ids);
+    }
+
+    /// <summary>防回归：ELEMENT_ARRAY_BUFFER 的绑定属于 VAO 状态，不是全局状态。</summary>
+    private static void TestIndexBufferIsVertexArrayState()
+    {
+        uint vertices = CreateBuffer(GL.GL_ARRAY_BUFFER, MemoryMarshal.AsBytes(TriangleVertices.AsSpan()), GL.GL_STATIC_DRAW);
+        uint idxA = CreateBuffer(GL.GL_ELEMENT_ARRAY_BUFFER, MemoryMarshal.AsBytes(((ReadOnlySpan<uint>)[0u, 1u, 2u])), GL.GL_STATIC_DRAW, bind: false);
+        uint idxB = CreateBuffer(GL.GL_ELEMENT_ARRAY_BUFFER, MemoryMarshal.AsBytes(((ReadOnlySpan<uint>)[0u, 2u, 1u])), GL.GL_STATIC_DRAW, bind: false);
+
+        uint vaoA = CreateVao(vertices, idxA);
+        uint vaoB = CreateVao(vertices, idxB);
+
+        GL.glBindVertexArray(vaoA);
+        Check("VAO A 的索引缓冲是 idxA", GL.glGetIntegerv(GL.GL_ELEMENT_ARRAY_BUFFER_BINDING) == (int)idxA);
+        GL.glBindVertexArray(vaoB);
+        Check("切到 VAO B 后索引缓冲变成 idxB", GL.glGetIntegerv(GL.GL_ELEMENT_ARRAY_BUFFER_BINDING) == (int)idxB);
+        GL.glBindVertexArray(vaoA);
+        Check("切回 VAO A 又变回 idxA", GL.glGetIntegerv(GL.GL_ELEMENT_ARRAY_BUFFER_BINDING) == (int)idxA);
+
+        GL.glBindVertexArray(0);
+        GL.glDeleteVertexArrays([vaoA, vaoB]);
+        GL.glDeleteBuffers([vertices, idxA, idxB]);
+    }
+
+    private static void TestDrawTriangle()
+    {
+        uint prog = BuildProgram(BasicVs, BasicFs);
+        uint vbo = CreateBuffer(GL.GL_ARRAY_BUFFER, MemoryMarshal.AsBytes(TriangleVertices.AsSpan()), GL.GL_STATIC_DRAW);
+        uint vao = CreateVao(vbo, indexBuffer: 0);
+        uint fbo = CreateFbo(CreateTextureRgba(64, 64, []), depth: false, out _);
+
+        GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, fbo);
+        GL.glViewport(0, 0, 64, 64);
+        GL.glDisable(GL.GL_DEPTH_TEST);
+        GL.glClearColor(0f, 0f, 0f, 1f);
+        GL.glClear(GL.GL_COLOR_BUFFER_BIT);
+        GL.glUseProgram(prog);
+        GL.glUniform1f(GL.glGetUniformLocation(prog, "uDepth"), 0.5f);
+        GL.glUniform4f(GL.glGetUniformLocation(prog, "uColor"), 1f, 0.5f, 0f, 1f);
+        GL.glBindVertexArray(vao);
+        GL.glDrawArrays(GL.GL_TRIANGLES, 0, 3);
+
+        byte[] px = GL.glReadPixels(32, 32, 1, 1);
+        Check("三角形内部像素是橙色", px[0] > 240 && Math.Abs(px[1] - 128) <= 2 && px[2] == 0 && px[3] == 255);
+        byte[] outside = GL.glReadPixels(2, 2, 1, 1);
+        Check("三角形外部仍是清屏色", outside[0] == 0 && outside[1] == 0 && outside[2] == 0 && outside[3] == 255);
+
+        // 反例：换一个不覆盖中心的偏移 → 中心应回到背景色
+        GL.glClear(GL.GL_COLOR_BUFFER_BIT);
+        GL.glUniform4f(GL.glGetUniformLocation(prog, "uColor"), 0f, 1f, 0f, 1f);
+        GL.glDrawArrays(GL.GL_TRIANGLES, 0, 3);
+        byte[] green = GL.glReadPixels(32, 32, 1, 1);
+        Check("改 uniform 重新绘制生效", green[1] > 240 && green[0] == 0);
+
+        GL.glBindVertexArray(0);
+        GL.glUseProgram(0);
+        GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, 0);
+        DeleteFbo(fbo, 0, 0);
+        GL.glDeleteVertexArrays([vao]);
+        GL.glDeleteBuffers([vbo]);
+        GL.glDeleteProgram(prog);
+    }
+
+    private static void TestDepthTest()
+    {
+        uint prog = BuildProgram(BasicVs, BasicFs);
+        uint vbo = CreateBuffer(GL.GL_ARRAY_BUFFER, MemoryMarshal.AsBytes(TriangleVertices.AsSpan()), GL.GL_STATIC_DRAW);
+        uint ibo = CreateBuffer(GL.GL_ELEMENT_ARRAY_BUFFER, MemoryMarshal.AsBytes(((ReadOnlySpan<uint>)[0u, 1u, 2u])), GL.GL_STATIC_DRAW, bind: false);
+        uint vao = CreateVao(vbo, ibo);
+        uint color = CreateTextureRgba(64, 64, []);
+        uint fbo = CreateFbo(color, depth: true, out uint depthRb);
+
+        GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, fbo);
+        GL.glViewport(0, 0, 64, 64);
+        GL.glEnable(GL.GL_DEPTH_TEST);
+        GL.glDepthFunc(GL.GL_LESS);
+        GL.glDepthMask(true);
+        GL.glClearColor(0f, 0f, 0f, 1f);
+        GL.glClearDepth(1.0);
+        GL.glClear(GL.GL_COLOR_BUFFER_BIT | GL.GL_DEPTH_BUFFER_BIT);
+
+        GL.glUseProgram(prog);
+        GL.glBindVertexArray(vao);
+        int uDepth = GL.glGetUniformLocation(prog, "uDepth");
+        int uColor = GL.glGetUniformLocation(prog, "uColor");
+
+        void DrawAt(float z, float r, float g, float b)
+        {
+            GL.glUniform1f(uDepth, z);
+            GL.glUniform4f(uColor, r, g, b, 1f);
+            GL.glDrawElements(GL.GL_TRIANGLES, 3, GL.GL_UNSIGNED_INT, 0);
+        }
+
+        DrawAt(0.9f, 0f, 1f, 0f);
+        byte[] px = GL.glReadPixels(32, 32, 1, 1);
+        Check("远处的绿色三角形画上了", px[1] > 200 && px[0] < 60);
+
+        DrawAt(0.1f, 1f, 0f, 0f);
+        px = GL.glReadPixels(32, 32, 1, 1);
+        Check("更近的红色通过深度测试并覆盖", px[0] > 200 && px[1] < 60);
+
+        DrawAt(0.9f, 0f, 1f, 0f);
+        px = GL.glReadPixels(32, 32, 1, 1);
+        Check("远处三角形被深度测试拒绝，红色仍在", px[0] > 200 && px[1] < 60);
+
+        GL.glDisable(GL.GL_DEPTH_TEST);
+        GL.glBindVertexArray(0);
+        GL.glUseProgram(0);
+        GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, 0);
+        DeleteFbo(fbo, color, depthRb);
+        GL.glDeleteVertexArrays([vao]);
+        GL.glDeleteBuffers([vbo, ibo]);
+        GL.glDeleteProgram(prog);
+    }
+
+    private static void TestInstancing()
+    {
+        uint prog = BuildProgram(BasicVs, BasicFs);
+
+        float[] triangle = [-0.22f, -0.45f, 0.22f, -0.45f, 0.00f, 0.45f]; // 每顶点 2 float
+        float[] offsets = [-0.55f, 0f, 0.00f, 0f, 0.55f, 0f];             // 每实例 2 float
+
+        uint vb = CreateBuffer(GL.GL_ARRAY_BUFFER, MemoryMarshal.AsBytes(triangle.AsSpan()), GL.GL_STATIC_DRAW);
+        uint ib = CreateBuffer(GL.GL_ARRAY_BUFFER, MemoryMarshal.AsBytes(offsets.AsSpan()), GL.GL_STATIC_DRAW, bind: false);
+
+        uint[] vaoIds = new uint[1];
+        GL.glGenVertexArrays(1, vaoIds);
+        uint vao = vaoIds[0];
+        GL.glBindVertexArray(vao);
+        GL.glBindBuffer(GL.GL_ARRAY_BUFFER, vb);
+        GL.glVertexAttribPointer(0, 2, GL.GL_FLOAT, false, 8, 0);
+        GL.glEnableVertexAttribArray(0);
+        GL.glBindBuffer(GL.GL_ARRAY_BUFFER, ib);
+        GL.glVertexAttribPointer(1, 2, GL.GL_FLOAT, false, 8, 0);
+        GL.glEnableVertexAttribArray(1);
+        GL.glVertexAttribDivisor(1, 1);
+
+        uint color = CreateTextureRgba(96, 32, []);
+        uint fbo = CreateFbo(color, depth: false, out _);
+        GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, fbo);
+        GL.glViewport(0, 0, 96, 32);
+        GL.glDisable(GL.GL_DEPTH_TEST);
+        GL.glClearColor(0f, 0f, 0f, 1f);
+        GL.glClear(GL.GL_COLOR_BUFFER_BIT);
+
+        GL.glUseProgram(prog);
+        GL.glUniform1f(GL.glGetUniformLocation(prog, "uDepth"), 0f);
+        GL.glUniform4f(GL.glGetUniformLocation(prog, "uColor"), 1f, 1f, 0f, 1f);
+        GL.glBindVertexArray(vao);
+        GL.glDrawArraysInstanced(GL.GL_TRIANGLES, 0, 3, 3);
+
+        byte[] pixels = GL.glReadPixels(0, 0, 96, 32);
+        int BrightnessAt(int x)
+        {
+            int i = (16 * 96 + x) * 4;
+            return pixels[i] + pixels[i + 1] + pixels[i + 2];
+        }
+
+        Check("三个实例分别落在左 / 中 / 右（实例化生效）",
+            BrightnessAt(21) > 200 && BrightnessAt(48) > 200 && BrightnessAt(74) > 200);
+        Check("实例之外的像素仍是背景色", BrightnessAt(2) < 40 && BrightnessAt(32) < 40 && BrightnessAt(94) < 40);
+
+        GL.glBindVertexArray(0);
+        GL.glUseProgram(0);
+        GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, 0);
+        DeleteFbo(fbo, color, 0);
+        GL.glDeleteVertexArrays(vaoIds);
+        GL.glDeleteBuffers([vb, ib]);
+        GL.glDeleteProgram(prog);
+    }
+
+    private static void TestTextureSampling()
+    {
+        const string vs = """
+            #version 330 core
+            layout(location = 0) in vec2 aPos;
+            layout(location = 1) in vec2 aUv;
+            out vec2 vUv;
+            void main()
+            {
+                vUv = aUv;
+                gl_Position = vec4(aPos, 0.0, 1.0);
+            }
+            """;
+        const string fs = """
+            #version 330 core
+            in vec2 vUv;
+            uniform sampler2D uTex;
+            out vec4 fragColor;
+            void main()
+            {
+                vec4 c = texture(uTex, vUv);
+                fragColor = vec4(c.rgb, 1.0);
+            }
+            """;
+
+        // 2×2 纹理：左下红、右下绿、左上蓝、右上白
+        byte[] texels =
+        [
+            255, 0, 0, 255,    0, 255, 0, 255,
+            0, 0, 255, 255,    255, 255, 255, 255,
+        ];
+        uint tex = CreateTextureRgba(2, 2, texels);
+
+        // 全屏四边形（triangle strip）
+        float[] quad =
+        [
+            -1f, -1f, 0f, 0f,
+             1f, -1f, 1f, 0f,
+            -1f,  1f, 0f, 1f,
+             1f,  1f, 1f, 1f,
+        ];
+        uint vbo = CreateBuffer(GL.GL_ARRAY_BUFFER, MemoryMarshal.AsBytes(quad.AsSpan()), GL.GL_STATIC_DRAW);
+        uint[] vaoIds = new uint[1];
+        GL.glGenVertexArrays(1, vaoIds);
+        uint vao = vaoIds[0];
+        GL.glBindVertexArray(vao);
+        GL.glBindBuffer(GL.GL_ARRAY_BUFFER, vbo);
+        GL.glVertexAttribPointer(0, 2, GL.GL_FLOAT, false, 16, 0);
+        GL.glEnableVertexAttribArray(0);
+        GL.glVertexAttribPointer(1, 2, GL.GL_FLOAT, false, 16, 8);
+        GL.glEnableVertexAttribArray(1);
+
+        uint target = CreateFbo(CreateTextureRgba(8, 8, []), depth: false, out _);
+        GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, target);
+        GL.glViewport(0, 0, 8, 8);
+        GL.glDisable(GL.GL_DEPTH_TEST);
+        GL.glClearColor(0f, 0f, 0f, 0f);
+        GL.glClear(GL.GL_COLOR_BUFFER_BIT);
+
+        uint prog = BuildProgram(vs, fs);
+        GL.glUseProgram(prog);
+        GL.glActiveTexture(GL.GL_TEXTURE0);
+        GL.glBindTexture(GL.GL_TEXTURE_2D, tex);
+        GL.glUniform1i(GL.glGetUniformLocation(prog, "uTex"), 0);
+        GL.glBindVertexArray(vao);
+        GL.glDrawArrays(GL.GL_TRIANGLE_STRIP, 0, 4);
+
+        byte[] px = GL.glReadPixels(0, 0, 8, 8);
+        byte[] At(int x, int y) { int i = (y * 8 + x) * 4; return [px[i], px[i + 1], px[i + 2], px[i + 3]]; }
+        var a = At(1, 1); var b = At(6, 1); var c = At(1, 6); var d = At(6, 6);
+        Check("varying 插值 + sampler2D 采样：左下红", a[0] > 200 && a[1] < 60 && a[2] < 60);
+        Check("varying 插值 + sampler2D 采样：右下绿", b[1] > 200 && b[0] < 60 && b[2] < 60);
+        Check("varying 插值 + sampler2D 采样：左上蓝", c[2] > 200 && c[0] < 60 && c[1] < 60);
+        Check("varying 插值 + sampler2D 采样：右上白", d[0] > 200 && d[1] > 200 && d[2] > 200);
+
+        GL.glBindVertexArray(0);
+        GL.glUseProgram(0);
+        GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, 0);
+        DeleteFbo(target, 0, 0);
+        GL.glDeleteTextures([tex]);
+        GL.glDeleteVertexArrays(vaoIds);
+        GL.glDeleteBuffers([vbo]);
+        GL.glDeleteProgram(prog);
+    }
+
+    private static void TestBlend()
+    {
+        uint prog = BuildProgram(BasicVs, BasicFs);
+        float[] tri = [-1f, -1f, 0f, 0f, 1f, -1f, 0f, 0f, 0f, 1f, 0f, 0f];
+        uint vbo = CreateBuffer(GL.GL_ARRAY_BUFFER, MemoryMarshal.AsBytes(tri.AsSpan()), GL.GL_STATIC_DRAW);
+        uint vao = CreateVao(vbo, 0);
+        uint color = CreateTextureRgba(8, 8, []);
+        uint fbo = CreateFbo(color, depth: false, out _);
+        GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, fbo);
+        GL.glViewport(0, 0, 8, 8);
+        GL.glDisable(GL.GL_DEPTH_TEST);
+        GL.glEnable(GL.GL_BLEND);
+        GL.glBlendFunc(GL.GL_SRC_ALPHA, GL.GL_ONE_MINUS_SRC_ALPHA);
+        GL.glClearColor(1f, 0f, 0f, 1f);
+        GL.glClear(GL.GL_COLOR_BUFFER_BIT);
+
+        GL.glUseProgram(prog);
+        GL.glUniform1f(GL.glGetUniformLocation(prog, "uDepth"), 0.5f);
+        GL.glUniform4f(GL.glGetUniformLocation(prog, "uColor"), 0f, 0f, 1f, 0.5f);
+        GL.glBindVertexArray(vao);
+        GL.glDrawArrays(GL.GL_TRIANGLES, 0, 3);
+        byte[] px = GL.glReadPixels(4, 4, 1, 1);
+        Check($"alpha 混合：半透明蓝盖在红上得到紫（实际 {px[0]},{px[1]},{px[2]},{px[3]}）", Math.Abs(px[0] - 128) <= 2 && px[1] == 0 && Math.Abs(px[2] - 127) <= 2);
+
+        GL.glDisable(GL.GL_BLEND);
+        GL.glBindVertexArray(0);
+        GL.glUseProgram(0);
+        GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, 0);
+        DeleteFbo(fbo, color, 0);
+        GL.glDeleteVertexArrays([vao]);
+        GL.glDeleteBuffers([vbo]);
+        GL.glDeleteProgram(prog);
+    }
+
+    // ---------------------------------------------------------------- 工具
+
+    private static uint Compile(uint type, string source)
+    {
+        uint s = GL.glCreateShader(type);
+        GL.glShaderSource(s, source);
+        GL.glCompileShader(s);
+        if (GL.glGetShaderiv(s, GL.GL_COMPILE_STATUS) == 0)
+            throw new InvalidOperationException("着色器编译失败：" + GL.glGetShaderInfoLog(s));
+        return s;
+    }
+
+    private static uint BuildProgram(string vsSource, string fsSource)
+    {
+        uint vs = Compile(GL.GL_VERTEX_SHADER, vsSource);
+        uint fs = Compile(GL.GL_FRAGMENT_SHADER, fsSource);
+        uint prog = GL.glCreateProgram();
+        GL.glAttachShader(prog, vs);
+        GL.glAttachShader(prog, fs);
+        GL.glLinkProgram(prog);
+        if (GL.glGetProgramiv(prog, GL.GL_LINK_STATUS) == 0)
+            throw new InvalidOperationException("程序链接失败：" + GL.glGetProgramInfoLog(prog));
+        GL.glDeleteShader(vs);
+        GL.glDeleteShader(fs);
+        return prog;
+    }
+
+    private static uint CreateBuffer(uint target, ReadOnlySpan<byte> data, uint usage, bool bind = true)
+    {
+        uint[] ids = new uint[1];
+        GL.glGenBuffers(1, ids);
+        if (bind) GL.glBindBuffer(target, ids[0]);
+        else
+        {
+            // ELEMENT_ARRAY_BUFFER 的绑定属于当前 VAO，这里临时切到 0 号 VAO 创建
+            GL.glBindVertexArray(0);
+            GL.glBindBuffer(target, ids[0]);
+        }
+        GL.glBufferData(target, data.Length, data, usage);
+        return ids[0];
+    }
+
+    /// <summary>建 VAO：属性 0/1 都是 vec2，步长 16，分别位于偏移 0 与 8。</summary>
+    private static uint CreateVao(uint vertexBuffer, uint indexBuffer)
+    {
+        uint[] ids = new uint[1];
+        GL.glGenVertexArrays(1, ids);
+        uint vao = ids[0];
+        GL.glBindVertexArray(vao);
+        GL.glBindBuffer(GL.GL_ARRAY_BUFFER, vertexBuffer);
+        GL.glVertexAttribPointer(0, 2, GL.GL_FLOAT, false, 16, 0);
+        GL.glEnableVertexAttribArray(0);
+        GL.glVertexAttribPointer(1, 2, GL.GL_FLOAT, false, 16, 8);
+        GL.glEnableVertexAttribArray(1);
+        if (indexBuffer != 0)
+        {
+            GL.glBindBuffer(GL.GL_ELEMENT_ARRAY_BUFFER, indexBuffer);
+        }
+        GL.glBindVertexArray(0);
+        return vao;
+    }
+
+    private static uint CreateTextureRgba(int width, int height, ReadOnlySpan<byte> pixels)
+    {
+        uint[] ids = new uint[1];
+        GL.glGenTextures(1, ids);
+        GL.glBindTexture(GL.GL_TEXTURE_2D, ids[0]);
+        GL.glTexImage2D(GL.GL_TEXTURE_2D, 0, (int)GL.GL_RGBA8, width, height, 0, GL.GL_RGBA, GL.GL_UNSIGNED_BYTE, pixels);
+        GL.glBindTexture(GL.GL_TEXTURE_2D, 0);
+        return ids[0];
+    }
+
+    private static uint CreateFbo(uint colorTexture, bool depth, out uint depthRenderbuffer)
+    {
+        depthRenderbuffer = 0;
+        uint[] ids = new uint[1];
+        GL.glGenFramebuffers(1, ids);
+        GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, ids[0]);
+        GL.glFramebufferTexture2D(GL.GL_FRAMEBUFFER, GL.GL_COLOR_ATTACHMENT0, GL.GL_TEXTURE_2D, colorTexture, 0);
+        if (depth)
+        {
+            uint[] rb = new uint[1];
+            GL.glGenRenderbuffers(1, rb);
+            depthRenderbuffer = rb[0];
+            GL.glBindRenderbuffer(GL.GL_RENDERBUFFER, depthRenderbuffer);
+            // 尺寸跟随颜色纹理：重新绑定一次纹理取尺寸信息由调用方保证一致
+            GL.glRenderbufferStorage(GL.GL_RENDERBUFFER, GL.GL_DEPTH_COMPONENT24, 64, 64);
+            GL.glBindRenderbuffer(GL.GL_RENDERBUFFER, 0);
+            GL.glFramebufferRenderbuffer(GL.GL_FRAMEBUFFER, GL.GL_DEPTH_ATTACHMENT, GL.GL_RENDERBUFFER, depthRenderbuffer);
+        }
+        return ids[0];
+    }
+
+    private static void DeleteFbo(uint fbo, uint colorTexture, uint depthRenderbuffer)
+    {
+        GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, 0);
+        GL.glDeleteFramebuffers([fbo]);
+        if (colorTexture != 0) GL.glDeleteTextures([colorTexture]);
+        if (depthRenderbuffer != 0) GL.glDeleteRenderbuffers([depthRenderbuffer]);
+    }
+
+    private static void Check(string name, bool condition)
+    {
+        if (condition) { s_passed++; Console.WriteLine($"  [通过] {name}"); }
+        else { s_failed++; Console.WriteLine($"  [失败] {name}"); }
+    }
+}

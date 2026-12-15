@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <AssemblyName>FeatherRender</AssemblyName>
+    <RootNamespace>FeatherRender</RootNamespace>
+    <PackageId>FeatherRender</PackageId>
+    <Title>FeatherRender — 纯 C# 实现的 OpenGL（软件光栅化，零原生依赖）</Title>
+    <Description>用纯 C# 从零实现的 OpenGL：GLSL 编译器 + 解释执行、顶点处理、三角形光栅化、深度测试、混合、纹理与帧缓冲，全部托管代码，不依赖 Mesa、驱动或任何原生库。</Description>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+</Project>

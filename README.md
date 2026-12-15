@@ -1,0 +1,85 @@
+# FeatherRender
+
+**用纯 C# 从头实现的 OpenGL。** 不是绑定、不 P/Invoke、不打包 Mesa —— 从 GLSL 编译器到光栅化器全部是托管代码，`dotnet run` 就能画东西 awa
+
+> Byta（OpenGL 的 C 绑定封装）已弃用并归档，继任者就是这个仓库。OpenGL 规范停在 4.6，我们干脆把它整个搬进 C#。
+
+## 现在能跑什么
+
+`GL` 类的函数名和常量与 OpenGL 官方一致，写过 GL 的人基本不用重新学：
+
+| 模块 | 状态 |
+|---|---|
+| 对象模型：Buffer / VAO / Texture2D / Renderbuffer / FBO / Shader / Program | 已实现 |
+| 状态机：viewport、scissor、depth test、cull face、blend、color/depth mask、clear | 已实现 |
+| 绘制：`glDrawArrays`、`glDrawElements`、实例化（`glVertexAttribDivisor`）、Triangle Strip/Fan | 已实现 |
+| GLSL：`layout(location)`、`in/out/uniform`、`const`、向量/矩阵运算、swizzle、构造器、`if/else`、`texture()`、常用数学函数 | 已实现 |
+| 线性代数：GLSL 解释执行（AST 树遍历） | 已实现，速度不快但结果正确 |
+| 光栅化：透视校正插值、深度测试、alpha 混合、最近邻采样 | 已实现 |
+| 近平面裁剪、模板缓冲、MSAA、点/线图元、loop / 自定义函数 / 数组 / 结构体的 GLSL、纹理过滤 | 尚未实现（会明确报错或忽略） |
+
+测试套件 **29 项全过**，覆盖清屏、缓冲往返、着色器报错日志、uniform 读回、FBO 完整性、VAO 索引状态、三角形绘制、深度测试、实例化、varying 插值 + 纹理采样、alpha 混合：
+
+```bash
+dotnet run --project tests/FeatherRender.Tests -c Release
+# 运行时     ：.NET 10.0.11
+# 进程原生库 ：未加载任何非系统原生库
+# 全部通过：29 项
+```
+
+## 写起来是这样
+
+```csharp
+using FeatherRender;
+
+GL.Initialize(256, 256);                 // 无窗口软件上下文：默认帧缓冲 256×256 RGBA8 + 深度
+GL.glClearColor(0f, 0f, 0f, 1f);
+GL.glClear(GL.GL_COLOR_BUFFER_BIT | GL.GL_DEPTH_BUFFER_BIT);
+
+uint shader = GL.glCreateShader(GL.GL_VERTEX_SHADER);
+GL.glShaderSource(shader, """
+    #version 330 core
+    layout(location = 0) in vec2 aPos;
+    void main() { gl_Position = vec4(aPos, 0.0, 1.0); }
+    """);
+GL.glCompileShader(shader);
+if (GL.glGetShaderiv(shader, GL.GL_COMPILE_STATUS) == 0)
+    Console.WriteLine(GL.glGetShaderInfoLog(shader));   // "ERROR: 0:1: ..."
+
+byte[] pixels = GL.glReadPixels(0, 0, 256, 256);        // 取回 RGBA8 像素（行 0 为底部）
+```
+
+## 设计
+
+```
+src/FeatherRender/
+├── GL.State.cs      常量、上下文状态、缓冲 / VAO / 纹理 / 帧缓冲
+├── GL.Shader.cs     着色器、程序链接、uniform
+├── GL.Draw.cs       清屏、绘制入口、glReadPixels
+├── Rasterizer.cs    顶点处理 → 三角形装配 → 光栅化 → 逐片元处理 → 混合写回
+└── Glsl/
+    ├── Lexer.cs     词法分析（注释 / #version 指令跳过）
+    ├── Parser.cs    递归下降语法分析，生成 AST
+    ├── Ast.cs       表达式 / 语句节点，直接解释执行
+    ├── Value.cs     标量 / 向量 / 矩阵值类型与运算
+    └── Ops.cs       复合赋值、内建数学函数
+```
+
+整条管线零原生依赖：`GL.dll` 一个文件就能跑。目前是单线程、单上下文、无窗口的软件实现。
+
+## 路线图
+
+- [ ] 真正的裁剪平面裁剪（现在 w ≤ 0 的三角形整片丢弃）
+- [ ] GLSL：`for/while` 循环、自定义函数、数组与结构体、`discard`、`gl_FragDepth`
+- [ ] 性能：从 AST 解释改到字节码 / 表达式编译（LINQ Expression 或 IL Emit），内循环用 `Vector128` 加速
+- [ ] 纹理：线性过滤、mipmap；渲染：点/线图元、模板缓冲、MSAA
+- [ ] 窗口系统后端（把 `glReadPixels` 的结果贴到窗口 / Blazor Canvas）
+- [ ] 打包成 NuGet：`FeatherRender`
+
+## 与 Byta 的关系
+
+[Byta](https://github.com/Hub-Game-develop/Byta) 是上一代方案——对系统 / 内置 Mesa 的 C 实现做零开销封装，已弃用并归档。FeatherRender 走的是另一条路：**不借别人的 OpenGL，自己写一个。**
+
+## 许可
+
+MIT © 2026 Hub-code-develop
