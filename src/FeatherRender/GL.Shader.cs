@@ -182,6 +182,39 @@ public static unsafe partial class GL
             for (int i = 0; i < fs.Unit.UniformTypes.Length; i++) if (fs.Unit.UniformNames[i] == kv.Key) data.FragmentUniformMap[loc] = i;
         }
 
+        // uniform block：vs / fs 同名块合并，建立 std140 布局查询表
+        var blocks = new List<UniformBlockData>();
+        var blockByName = new Dictionary<string, UniformBlockData>();
+        void MergeBlocks(CompiledShader unit)
+        {
+            foreach (var d in unit.UniformBlocks)
+            {
+                if (!blockByName.TryGetValue(d.Name, out var ub))
+                {
+                    ub = new UniformBlockData { Name = d.Name, Size = d.Size };
+                    blockByName[d.Name] = ub;
+                    blocks.Add(ub);
+                }
+                for (int i = 0; i < d.MemberUniformIndices.Length; i++)
+                {
+                    string memberName = unit.UniformNames[d.MemberUniformIndices[i]];
+                    if (!locByName.TryGetValue(memberName, out int loc)) continue;
+                    if (Array.IndexOf(ub.UniformIndices, loc) >= 0) continue;
+                    Array.Resize(ref ub.UniformIndices, ub.UniformIndices.Length + 1);
+                    Array.Resize(ref ub.Offsets, ub.Offsets.Length + 1);
+                    Array.Resize(ref ub.Sizes, ub.Sizes.Length + 1);
+                    ub.UniformIndices[^1] = loc;
+                    ub.Offsets[^1] = d.MemberOffsets[i];
+                    ub.Sizes[^1] = d.MemberSizes[i];
+                    data.UniformBlockLayout[memberName] = new UniformBlockUniformInfo(loc, d.MemberOffsets[i], d.MemberSizes[i]);
+                }
+            }
+        }
+        MergeBlocks(vs.Unit);
+        MergeBlocks(fs.Unit);
+        data.Blocks = blocks.ToArray();
+        for (int i = 0; i < data.Blocks.Length; i++) data.BlockIndexByName[data.Blocks[i].Name] = i;
+
         // 顶点属性 location：layout 指定值可被 glBindAttribLocation 覆盖
         data.AttribSlotMap = new int[MaxAttribs];
         Array.Fill(data.AttribSlotMap, -1);
@@ -332,6 +365,58 @@ public static unsafe partial class GL
         for (int r = 0; r < n; r++)
             t[c * n + r] = value[r * n + c];
         WriteUniform(location, t);
+    }
+
+    // ---------------------------------------------------------------- UBO → 扁平 uniform
+
+    /// <summary>绘制前把绑定的 UBO 内容按 std140 布局回填到扁平 uniform，供解释器读取。</summary>
+    internal static void SyncUniformBlocks(LinkedProgramData data)
+    {
+        foreach (var blk in data.Blocks)
+        {
+            if (blk.BindingPoint < 0 || blk.BindingPoint >= s_uniformBufferBindings.Length) continue;
+            uint id = s_uniformBufferBindings[blk.BindingPoint];
+            if (id == 0 || !s_buffers.TryGetValue(id, out var buf)) continue;
+            for (int i = 0; i < blk.UniformIndices.Length; i++)
+            {
+                int loc = blk.UniformIndices[i];
+                if (loc < 0 || loc >= data.UniformTypes.Length) continue;
+                var v = ReadBlockValue(buf.Data, blk.Offsets[i], data.UniformTypes[loc]);
+                int vi = data.VertexUniformMap[loc], fi = data.FragmentUniformMap[loc];
+                if (vi >= 0) data.VertexUniformValues[vi] = v;
+                if (fi >= 0) data.FragmentUniformValues[fi] = v;
+            }
+        }
+    }
+
+    private static Value ReadBlockValue(byte[] d, int off, VType t)
+    {
+        static float F(byte[] bytes, int o) => o >= 0 && o + 4 <= bytes.Length ? BitConverter.ToSingle(bytes, o) : 0f;
+        var v = new Value { Type = t };
+        switch (t)
+        {
+            case VType.Float:
+            case VType.Int:
+            case VType.Bool:
+            case VType.Sampler2D:
+                v.F[0] = F(d, off); break;
+            case VType.Vec2:
+            case VType.IVec2:
+                v.F[0] = F(d, off); v.F[1] = F(d, off + 4); break;
+            case VType.Vec3:
+            case VType.IVec3:
+                v.F[0] = F(d, off); v.F[1] = F(d, off + 4); v.F[2] = F(d, off + 8); break;
+            case VType.Vec4:
+            case VType.IVec4:
+                for (int i = 0; i < 4; i++) v.F[i] = F(d, off + i * 4); break;
+            case VType.Mat2:
+                for (int c = 0; c < 2; c++) for (int r = 0; r < 2; r++) v.F[c * 2 + r] = F(d, off + c * 16 + r * 4); break;
+            case VType.Mat3:
+                for (int c = 0; c < 3; c++) for (int r = 0; r < 3; r++) v.F[c * 3 + r] = F(d, off + c * 16 + r * 4); break;
+            case VType.Mat4:
+                for (int c = 0; c < 4; c++) for (int r = 0; r < 4; r++) v.F[c * 4 + r] = F(d, off + c * 16 + r * 4); break;
+        }
+        return v;
     }
 
     public static void glGetUniformfv(uint program, int location, Span<float> data)

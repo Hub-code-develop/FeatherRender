@@ -4,6 +4,8 @@
     <AssemblyName>FeatherRender.Tests</AssemblyName>
     <RootNamespace>FeatherRender.Tests</RootNamespace>
     <IsPackable>false</IsPackable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <NuGetAudit>false</NuGetAudit>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\FeatherRender\FeatherRender.csproj" />

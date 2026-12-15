@@ -62,6 +62,11 @@ internal static class Program
         TestBlend();
         TestGlslTerrainStyle();
         TestGlslControlFlowAndArrays();
+        TestDsaBuffers();
+        TestBufferStorageAndMap();
+        TestUboFeedsUniform();
+        TestVertexAttribBinding();
+        TestDebugCallback();
 
         Console.WriteLine();
         Console.WriteLine(s_failed == 0 ? $"全部通过：{s_passed} 项" : $"通过 {s_passed} 项，失败 {s_failed} 项");
@@ -851,6 +856,214 @@ internal static class Program
         GL.glDeleteFramebuffers([fbo]);
         if (colorTexture != 0) GL.glDeleteTextures([colorTexture]);
         if (depthRenderbuffer != 0) GL.glDeleteRenderbuffers([depthRenderbuffer]);
+    }
+
+    // ---------------------------------------------------------------- Phase 3：GL 4.5 core + KHR_debug
+
+    private static byte[] Floats(float[] values)
+    {
+        byte[] b = new byte[values.Length * 4];
+        Buffer.BlockCopy(values, 0, b, 0, b.Length);
+        return b;
+    }
+
+    private static uint MakeProgram(string vsSrc, string fsSrc)
+    {
+        uint vs = GL.glCreateShader(GL.GL_VERTEX_SHADER);
+        uint fs = GL.glCreateShader(GL.GL_FRAGMENT_SHADER);
+        GL.glShaderSource(vs, vsSrc); GL.glCompileShader(vs);
+        GL.glShaderSource(fs, fsSrc); GL.glCompileShader(fs);
+        uint p = GL.glCreateProgram();
+        GL.glAttachShader(p, vs); GL.glAttachShader(p, fs);
+        GL.glLinkProgram(p);
+        return p;
+    }
+
+    private const string PosVs = """
+        #version 330 core
+        layout(location = 0) in vec2 aPosition;
+        void main() { gl_Position = vec4(aPosition, 0.0, 1.0); }
+        """;
+
+    private static void TestDsaBuffers()
+    {
+        uint[] ids = new uint[2];
+        GL.glCreateBuffers(2, ids);
+        Check("glCreateBuffers 返回两个不同的非零 id", ids[0] != 0 && ids[1] != 0 && ids[0] != ids[1]);
+
+        byte[] src = [1, 2, 3, 4, 5, 6, 7, 8];
+        GL.glNamedBufferData(ids[0], 8, src, GL.GL_STATIC_DRAW);
+        byte[] got = new byte[8];
+        GL.glGetNamedBufferSubData(ids[0], 0, 8, got);
+        Check("glNamedBufferData / glGetNamedBufferSubData 往返一致", got.SequenceEqual(src));
+
+        GL.glNamedBufferSubData(ids[0], 2, 4, new byte[] { 9, 9, 9, 9 });
+        GL.glGetNamedBufferSubData(ids[0], 0, 8, got);
+        Check("glNamedBufferSubData 局部写入", got.SequenceEqual(new byte[] { 1, 2, 9, 9, 9, 9, 7, 8 }));
+
+        GL.glCopyNamedBufferSubData(ids[0], ids[1], 0, 0, 8);
+        GL.glGetNamedBufferSubData(ids[1], 0, 8, got);
+        Check("glCopyNamedBufferSubData 跨对象复制", got.SequenceEqual(new byte[] { 1, 2, 9, 9, 9, 9, 7, 8 }));
+        GL.glDeleteBuffers(ids);
+    }
+
+    private static unsafe void TestBufferStorageAndMap()
+    {
+        uint[] ids = new uint[1];
+        GL.glCreateBuffers(1, ids);
+        byte[] src = [10, 20, 30, 40];
+        GL.glNamedBufferStorage(ids[0], 4, src, 0);
+
+        GL.glBindBuffer(GL.GL_PIXEL_UNPACK_BUFFER, ids[0]);
+        void* p = GL.glMapBufferRange(GL.GL_PIXEL_UNPACK_BUFFER, 0, 4, GL.GL_MAP_WRITE_BIT);
+        Check("glMapBufferRange 返回非空指针", p != null);
+        if (p != null)
+        {
+            byte* b = (byte*)p;
+            b[0] = 99; b[1] = 98; b[2] = 97; b[3] = 96;
+        }
+        byte unmapped = GL.glUnmapBuffer(GL.GL_PIXEL_UNPACK_BUFFER);
+        Check("glUnmapBuffer 返回 GL_TRUE", unmapped != 0);
+        GL.glBindBuffer(GL.GL_PIXEL_UNPACK_BUFFER, 0);
+
+        byte[] got = new byte[4];
+        GL.glGetNamedBufferSubData(ids[0], 0, 4, got);
+        Check("PBO 映射写入在 unmap 后可见", got.SequenceEqual(new byte[] { 99, 98, 97, 96 }));
+        GL.glDeleteBuffers(ids);
+    }
+
+    private static void TestUboFeedsUniform()
+    {
+        GL.Initialize(128, 128);
+        GL.glDisable(GL.GL_DEPTH_TEST);
+        GL.glDisable(GL.GL_BLEND);
+        const string fs = """
+            #version 330 core
+            layout(std140) uniform ColorBlock {
+                vec4 uColor;
+            };
+            out vec4 fragColor;
+            void main() { fragColor = uColor; }
+            """;
+        uint prog = MakeProgram(PosVs, fs);
+        Check("UBO 风格着色器链接成功", GL.glGetProgramiv(prog, GL.GL_LINK_STATUS) != 0);
+
+        int block = GL.glGetUniformBlockIndex(prog, "ColorBlock");
+        Check("glGetUniformBlockIndex 找到 ColorBlock", block >= 0);
+
+        int[] size = new int[1];
+        GL.glGetActiveUniformBlockiv(prog, block, GL.GL_UNIFORM_BLOCK_DATA_SIZE, size);
+        Check("std140 块大小为 16 字节", size[0] == 16);
+
+        int offset = GL.glGetUniformIndex(prog, "uColor");
+        int[] off = new int[1];
+        off[0] = GL.glGetActiveUniformsiv(prog, offset, GL.GL_UNIFORM_OFFSET);
+        Check("uColor 的 std140 偏移为 0", off[0] == 0);
+
+        uint[] ids = new uint[1];
+        GL.glCreateBuffers(1, ids);
+        GL.glNamedBufferStorage(ids[0], 16, Floats([0f, 1f, 0f, 1f]), 0);
+        GL.glUniformBlockBinding(prog, block, 0);
+        GL.glBindBufferBase(GL.GL_UNIFORM_BUFFER, 0, ids[0]);
+
+        float[] verts = [-1f, -1f, 1f, -1f, 0f, 1f];
+        uint[] vs = new uint[1];
+        GL.glCreateBuffers(1, vs);
+        GL.glNamedBufferStorage(vs[0], (nint)(verts.Length * 4), Floats(verts), 0);
+        uint[] va = new uint[1];
+        GL.glGenVertexArrays(1, va);
+        GL.glBindVertexArray(va[0]);
+        GL.glBindBuffer(GL.GL_ARRAY_BUFFER, vs[0]);
+        GL.glVertexAttribPointer(0, 2, GL.GL_FLOAT, false, 8, 0);
+        GL.glEnableVertexAttribArray(0);
+
+        GL.glClearColor(0f, 0f, 0f, 1f);
+        GL.glClear(GL.GL_COLOR_BUFFER_BIT);
+        GL.glUseProgram(prog);
+        GL.glDrawArrays(GL.GL_TRIANGLES, 0, 3);
+
+        byte[] px = new byte[4];
+        GL.glReadPixels(64, 64, 1, 1, GL.GL_RGBA, GL.GL_UNSIGNED_BYTE, px);
+        Check("UBO 数据经 std140 回填到片元：中心为绿色", px[0] == 0 && px[1] > 250 && px[2] == 0);
+        GL.glBindVertexArray(0);
+        GL.glDeleteBuffers([ids[0], vs[0]]);
+        GL.glDeleteVertexArrays(va);
+    }
+
+    private static void TestVertexAttribBinding()
+    {
+        GL.Initialize(128, 128);
+        GL.glDisable(GL.GL_DEPTH_TEST);
+        GL.glDisable(GL.GL_BLEND);
+        const string fs = """
+            #version 330 core
+            out vec4 fragColor;
+            void main() { fragColor = vec4(1.0, 0.0, 0.0, 1.0); }
+            """;
+        uint prog = MakeProgram(PosVs, fs);
+
+        float[] verts = [-1f, -1f, 1f, -1f, 0f, 1f];
+        uint[] ids = new uint[1];
+        GL.glCreateBuffers(1, ids);
+        GL.glNamedBufferStorage(ids[0], (nint)(verts.Length * 4), Floats(verts), 0);
+
+        uint[] va = new uint[1];
+        GL.glGenVertexArrays(1, va);
+        GL.glBindVertexArray(va[0]);
+        GL.glBindVertexBuffer(0, ids[0], 0, 8);
+        GL.glVertexAttribFormat(0, 2, GL.GL_FLOAT, 0, 0);
+        GL.glVertexAttribBinding(0, 0);
+        GL.glEnableVertexAttribArray(0);
+
+        GL.glClearColor(0f, 0f, 0f, 1f);
+        GL.glClear(GL.GL_COLOR_BUFFER_BIT);
+        GL.glUseProgram(prog);
+        GL.glDrawArrays(GL.GL_TRIANGLES, 0, 3);
+
+        byte[] px = new byte[4];
+        GL.glReadPixels(64, 64, 1, 1, GL.GL_RGBA, GL.GL_UNSIGNED_BYTE, px);
+        Check("glVertexAttribFormat + glBindVertexBuffer 画出红色三角形", px[0] > 250 && px[1] == 0 && px[2] == 0);
+        GL.glBindVertexArray(0);
+        GL.glDeleteBuffers(ids);
+        GL.glDeleteVertexArrays(va);
+    }
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void DebugProc(uint source, uint type, uint id, uint severity, int length, nint message, nint userParam);
+
+    private static int s_debugHits;
+    private static string s_debugLast = "";
+
+    private static unsafe void TestDebugCallback()
+    {
+        DebugProc proc = OnDebug;
+        nint fp = Marshal.GetFunctionPointerForDelegate(proc);
+        GL.glDebugMessageCallback(fp, null);
+
+        GL.glDebugMessageInsert(GL.GL_DEBUG_SOURCE_APPLICATION, GL.GL_DEBUG_TYPE_OTHER, 42,
+            GL.GL_DEBUG_SEVERITY_LOW, -1, "phase3-hello");
+        Check("KHR_debug 回调被触发", s_debugHits > 0);
+        Check("KHR_debug 消息内容正确", s_debugLast.Contains("phase3-hello"));
+
+        GL.glPushDebugGroup(GL.GL_DEBUG_SOURCE_APPLICATION, 7, -1, "group-A");
+        GL.glPopDebugGroup();
+        Check("debug group 压栈 / 弹栈各发一条消息", s_debugHits >= 3);
+
+        GL.glObjectLabel(GL.GL_BUFFER, 123, -1, "my-buffer");
+        byte[] label = new byte[32];
+        int[] len = new int[1];
+        GL.glGetObjectLabel(GL.GL_BUFFER, 123, 32, len, label);
+        string got = System.Text.Encoding.UTF8.GetString(label, 0, Math.Max(0, len[0]));
+        Check("glObjectLabel / glGetObjectLabel 往返", got == "my-buffer");
+
+        GL.glDebugMessageCallback(0, null);
+        GC.KeepAlive(proc);
+    }
+
+    private static void OnDebug(uint source, uint type, uint id, uint severity, int length, nint message, nint userParam)
+    {
+        s_debugHits++;
+        s_debugLast = Marshal.PtrToStringUTF8(message) ?? "";
     }
 
     private static void Check(string name, bool condition)

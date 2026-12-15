@@ -24,6 +24,17 @@ typedef unsigned int GLuint; typedef int GLint; typedef int GLsizei; typedef uns
 #define GL_VENDOR 0x1F00
 #define GL_RENDERER 0x1F01
 #define GL_VERSION 0x1F02
+#define GL_EXTENSIONS 0x1F03
+
+typedef void (*GLDEBUGPROC)(unsigned, unsigned, unsigned, unsigned, int, const char *, const void *);
+static int g_debug_hits = 0;
+static char g_debug_last[256] = {0};
+static void debug_cb(unsigned source, unsigned type, unsigned id, unsigned severity,
+                     int length, const char *message, const void *user) {
+    (void)source; (void)type; (void)id; (void)severity; (void)user;
+    g_debug_hits++;
+    snprintf(g_debug_last, sizeof g_debug_last, "%s", message ? message : "");
+}
 
 static void *g_lib;
 static void *sym(const char *name) {
@@ -128,6 +139,31 @@ int main(int argc, char **argv) {
     int pass = abs(inside[0] - 230) <= 1 && abs(inside[1] - 89) <= 1 && abs(inside[2] - 217) <= 1 &&
                abs(outside[0] - 26) <= 1 && abs(outside[1] - 41) <= 1 && abs(outside[2] - 56) <= 1;
     printf("%s\n", pass ? "[通过] 纯 C 调用者通过 GL ABI 拿到了 FeatherRender 渲染的像素" : "[失败] 像素不符合预期");
+
+    /* ---- Phase 3：直接从 C 侧验证 GL 4.5 core + KHR_debug 导出面 ---- */
+    const char *ext = glGetString(GL_EXTENSIONS);
+    int ext_ok = ext && strstr(ext, "GL_KHR_debug") != NULL;
+    printf("GL_EXTENSIONS  : %s\n", ext ? ext : "(null)");
+
+    void (*glDebugMessageCallback)(GLDEBUGPROC, const void *) = sym("glDebugMessageCallback");
+    void (*glDebugMessageInsert)(unsigned, unsigned, unsigned, unsigned, int, const char *) = sym("glDebugMessageInsert");
+    glDebugMessageCallback(debug_cb, NULL);
+    glDebugMessageInsert(0x824A, 0x8251, 42, 0x9148, -1, "phase3-from-c");
+    int debug_ok = g_debug_hits > 0 && strstr(g_debug_last, "phase3-from-c") != NULL;
+    printf("%s\n", debug_ok ? "[通过] 纯 C 回调收到 FeatherRender 的 KHR_debug 消息" : "[失败] KHR_debug 回调未触发");
+
+    void (*glCreateBuffers45)(int, unsigned *) = sym("glCreateBuffers");
+    void (*glNamedBufferData)(unsigned, long, const void *, unsigned) = sym("glNamedBufferData");
+    void (*glGetNamedBufferSubData)(unsigned, long, long, void *) = sym("glGetNamedBufferSubData");
+    unsigned dbuf = 0;
+    glCreateBuffers45(1, &dbuf);
+    unsigned char src4[4] = {7, 8, 9, 10}, got4[4] = {0};
+    glNamedBufferData(dbuf, 4, src4, GL_STATIC_DRAW);
+    glGetNamedBufferSubData(dbuf, 0, 4, got4);
+    int dsa_ok = dbuf != 0 && got4[0]==7 && got4[1]==8 && got4[2]==9 && got4[3]==10;
+    printf("%s\n", dsa_ok ? "[通过] 纯 C 调用 DSA 命名缓冲读写一致" : "[失败] DSA 命名缓冲读写不一致");
+
+    if (!ext_ok || !debug_ok || !dsa_ok) pass = 0;
 
     FILE *out = fopen(argv[2], "wb");
     fprintf(out, "P6\n%d %d\n255\n", W, H);

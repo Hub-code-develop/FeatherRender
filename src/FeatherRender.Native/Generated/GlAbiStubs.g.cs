@@ -8,25 +8,19 @@ public static unsafe partial class GlAbi
     public static void glHint(uint target, uint mode) { StubStats.Record("glHint"); }
     public static void glLineWidth(float width) { StubStats.Record("glLineWidth"); }
     public static void glPointSize(float size) { StubStats.Record("glPointSize"); }
-    public static void glPolygonMode(uint face, uint mode) { StubStats.Record("glPolygonMode"); }
     public static void glTexParameterf(uint target, uint pname, float param) { StubStats.Record("glTexParameterf"); }
     public static void glTexParameterfv(uint target, uint pname, float* @params) { StubStats.Record("glTexParameterfv"); }
     public static void glTexParameteriv(uint target, uint pname, int* @params) { StubStats.Record("glTexParameteriv"); }
     public static void glTexImage1D(uint target, int level, int internalformat, int width, int border, uint format, uint type, void* pixels) { StubStats.Record("glTexImage1D"); }
-    public static void glDrawBuffer(uint buf) { StubStats.Record("glDrawBuffer"); }
     public static void glStencilMask(uint mask) { StubStats.Record("glStencilMask"); }
-    public static void glLogicOp(uint opcode) { StubStats.Record("glLogicOp"); }
     public static void glStencilFunc(uint func, int @ref, uint mask) { StubStats.Record("glStencilFunc"); }
     public static void glStencilOp(uint fail, uint zfail, uint zpass) { StubStats.Record("glStencilOp"); }
     public static void glPixelStoref(uint pname, float param) { StubStats.Record("glPixelStoref"); }
-    public static void glReadBuffer(uint src) { StubStats.Record("glReadBuffer"); }
     public static void glGetBooleanv(uint pname, byte* data) { StubStats.Record("glGetBooleanv"); }
     public static void glGetDoublev(uint pname, double* data) { StubStats.Record("glGetDoublev"); }
     public static void glGetTexParameterfv(uint target, uint pname, float* @params) { StubStats.Record("glGetTexParameterfv"); }
     public static void glGetTexParameteriv(uint target, uint pname, int* @params) { StubStats.Record("glGetTexParameteriv"); }
     public static void glGetTexLevelParameterfv(uint target, int level, uint pname, float* @params) { StubStats.Record("glGetTexLevelParameterfv"); }
-    public static void glGetTexLevelParameteriv(uint target, int level, uint pname, int* @params) { StubStats.Record("glGetTexLevelParameteriv"); }
-    public static void glPolygonOffset(float factor, float units) { StubStats.Record("glPolygonOffset"); }
     public static void glCopyTexImage1D(uint target, int level, uint internalformat, int x, int y, int width, int border) { StubStats.Record("glCopyTexImage1D"); }
     public static void glCopyTexImage2D(uint target, int level, uint internalformat, int x, int y, int width, int height, int border) { StubStats.Record("glCopyTexImage2D"); }
     public static void glCopyTexSubImage1D(uint target, int level, int xoffset, int x, int y, int width) { StubStats.Record("glCopyTexSubImage1D"); }
@@ -51,21 +45,12 @@ public static unsafe partial class GlAbi
     public static void glPointParameteri(uint pname, int param) { StubStats.Record("glPointParameteri"); }
     public static void glPointParameteriv(uint pname, int* @params) { StubStats.Record("glPointParameteriv"); }
     public static void glBlendColor(float red, float green, float blue, float alpha) { StubStats.Record("glBlendColor"); }
-    public static void glGenQueries(int n, uint* ids) { StubStats.Record("glGenQueries"); }
-    public static void glDeleteQueries(int n, uint* ids) { StubStats.Record("glDeleteQueries"); }
     public static byte glIsQuery(uint id) { StubStats.Record("glIsQuery"); return default; }
-    public static void glBeginQuery(uint target, uint id) { StubStats.Record("glBeginQuery"); }
-    public static void glEndQuery(uint target) { StubStats.Record("glEndQuery"); }
     public static void glGetQueryiv(uint target, uint pname, int* @params) { StubStats.Record("glGetQueryiv"); }
-    public static void glGetQueryObjectiv(uint id, uint pname, int* @params) { StubStats.Record("glGetQueryObjectiv"); }
     public static void glGetQueryObjectuiv(uint id, uint pname, uint* @params) { StubStats.Record("glGetQueryObjectuiv"); }
     public static byte glIsBuffer(uint buffer) { StubStats.Record("glIsBuffer"); return default; }
-    public static void* glMapBuffer(uint target, uint access) { StubStats.Record("glMapBuffer"); return default; }
-    public static byte glUnmapBuffer(uint target) { StubStats.Record("glUnmapBuffer"); return default; }
-    public static void glGetBufferParameteriv(uint target, uint pname, int* @params) { StubStats.Record("glGetBufferParameteriv"); }
     public static void glGetBufferPointerv(uint target, uint pname, void** @params) { StubStats.Record("glGetBufferPointerv"); }
     public static void glBlendEquationSeparate(uint modeRGB, uint modeAlpha) { StubStats.Record("glBlendEquationSeparate"); }
-    public static void glDrawBuffers(int n, uint* bufs) { StubStats.Record("glDrawBuffers"); }
     public static void glStencilOpSeparate(uint face, uint sfail, uint dpfail, uint dppass) { StubStats.Record("glStencilOpSeparate"); }
     public static void glStencilFuncSeparate(uint face, uint func, int @ref, uint mask) { StubStats.Record("glStencilFuncSeparate"); }
     public static void glStencilMaskSeparate(uint face, uint mask) { StubStats.Record("glStencilMaskSeparate"); }
@@ -131,8 +116,6 @@ public static unsafe partial class GlAbi
     public static byte glIsEnabledi(uint target, uint index) { StubStats.Record("glIsEnabledi"); return default; }
     public static void glBeginTransformFeedback(uint primitiveMode) { StubStats.Record("glBeginTransformFeedback"); }
     public static void glEndTransformFeedback() { StubStats.Record("glEndTransformFeedback"); }
-    public static void glBindBufferRange(uint target, uint index, uint buffer, nint offset, nint size) { StubStats.Record("glBindBufferRange"); }
-    public static void glBindBufferBase(uint target, uint index, uint buffer) { StubStats.Record("glBindBufferBase"); }
     public static void glTransformFeedbackVaryings(uint program, int count, byte** varyings, uint bufferMode) { StubStats.Record("glTransformFeedbackVaryings"); }
     public static void glGetTransformFeedbackVarying(uint program, uint index, int bufSize, int* length, int* size, uint* type, byte* name) { StubStats.Record("glGetTransformFeedbackVarying"); }
     public static void glClampColor(uint target, uint clamp) { StubStats.Record("glClampColor"); }
@@ -186,33 +169,16 @@ public static unsafe partial class GlAbi
     public static void glFramebufferTexture1D(uint target, uint attachment, uint textarget, uint texture, int level) { StubStats.Record("glFramebufferTexture1D"); }
     public static void glFramebufferTexture3D(uint target, uint attachment, uint textarget, uint texture, int level, int zoffset) { StubStats.Record("glFramebufferTexture3D"); }
     public static void glGetFramebufferAttachmentParameteriv(uint target, uint attachment, uint pname, int* @params) { StubStats.Record("glGetFramebufferAttachmentParameteriv"); }
-    public static void glBlitFramebuffer(int srcX0, int srcY0, int srcX1, int srcY1, int dstX0, int dstY0, int dstX1, int dstY1, uint mask, uint filter) { StubStats.Record("glBlitFramebuffer"); }
     public static void glRenderbufferStorageMultisample(uint target, int samples, uint internalformat, int width, int height) { StubStats.Record("glRenderbufferStorageMultisample"); }
     public static void glFramebufferTextureLayer(uint target, uint attachment, uint texture, int level, int layer) { StubStats.Record("glFramebufferTextureLayer"); }
-    public static void* glMapBufferRange(uint target, nint offset, nint length, uint access) { StubStats.Record("glMapBufferRange"); return default; }
-    public static void glFlushMappedBufferRange(uint target, nint offset, nint length) { StubStats.Record("glFlushMappedBufferRange"); }
     public static byte glIsVertexArray(uint array) { StubStats.Record("glIsVertexArray"); return default; }
-    public static void glTexBuffer(uint target, uint internalformat, uint buffer) { StubStats.Record("glTexBuffer"); }
     public static void glPrimitiveRestartIndex(uint index) { StubStats.Record("glPrimitiveRestartIndex"); }
-    public static void glGetUniformIndices(uint program, int uniformCount, byte** uniformNames, uint* uniformIndices) { StubStats.Record("glGetUniformIndices"); }
-    public static void glGetActiveUniformsiv(uint program, int uniformCount, uint* uniformIndices, uint pname, int* @params) { StubStats.Record("glGetActiveUniformsiv"); }
     public static void glGetActiveUniformName(uint program, uint uniformIndex, int bufSize, int* length, byte* uniformName) { StubStats.Record("glGetActiveUniformName"); }
-    public static uint glGetUniformBlockIndex(uint program, byte* uniformBlockName) { StubStats.Record("glGetUniformBlockIndex"); return default; }
-    public static void glGetActiveUniformBlockiv(uint program, uint uniformBlockIndex, uint pname, int* @params) { StubStats.Record("glGetActiveUniformBlockiv"); }
-    public static void glGetActiveUniformBlockName(uint program, uint uniformBlockIndex, int bufSize, int* length, byte* uniformBlockName) { StubStats.Record("glGetActiveUniformBlockName"); }
-    public static void glUniformBlockBinding(uint program, uint uniformBlockIndex, uint uniformBlockBinding) { StubStats.Record("glUniformBlockBinding"); }
-    public static void glDrawElementsBaseVertex(uint mode, int count, uint type, void* indices, int basevertex) { StubStats.Record("glDrawElementsBaseVertex"); }
     public static void glDrawRangeElementsBaseVertex(uint mode, uint start, uint end, int count, uint type, void* indices, int basevertex) { StubStats.Record("glDrawRangeElementsBaseVertex"); }
-    public static void glDrawElementsInstancedBaseVertex(uint mode, int count, uint type, void* indices, int instancecount, int basevertex) { StubStats.Record("glDrawElementsInstancedBaseVertex"); }
     public static void glMultiDrawElementsBaseVertex(uint mode, int* count, uint type, void** indices, int drawcount, int* basevertex) { StubStats.Record("glMultiDrawElementsBaseVertex"); }
     public static void glProvokingVertex(uint mode) { StubStats.Record("glProvokingVertex"); }
-    public static nint glFenceSync(uint condition, uint flags) { StubStats.Record("glFenceSync"); return default; }
-    public static byte glIsSync(nint sync) { StubStats.Record("glIsSync"); return default; }
-    public static void glDeleteSync(nint sync) { StubStats.Record("glDeleteSync"); }
-    public static uint glClientWaitSync(nint sync, uint flags, ulong timeout) { StubStats.Record("glClientWaitSync"); return default; }
     public static void glWaitSync(nint sync, uint flags, ulong timeout) { StubStats.Record("glWaitSync"); }
     public static void glGetInteger64v(uint pname, long* data) { StubStats.Record("glGetInteger64v"); }
-    public static void glGetSynciv(nint sync, uint pname, int count, int* length, int* values) { StubStats.Record("glGetSynciv"); }
     public static void glGetInteger64i_v(uint target, uint index, long* data) { StubStats.Record("glGetInteger64i_v"); }
     public static void glGetBufferParameteri64v(uint target, uint pname, long* @params) { StubStats.Record("glGetBufferParameteri64v"); }
     public static void glFramebufferTexture(uint target, uint attachment, uint texture, int level) { StubStats.Record("glFramebufferTexture"); }
@@ -237,7 +203,6 @@ public static unsafe partial class GlAbi
     public static void glGetSamplerParameterfv(uint sampler, uint pname, float* @params) { StubStats.Record("glGetSamplerParameterfv"); }
     public static void glGetSamplerParameterIuiv(uint sampler, uint pname, uint* @params) { StubStats.Record("glGetSamplerParameterIuiv"); }
     public static void glQueryCounter(uint id, uint target) { StubStats.Record("glQueryCounter"); }
-    public static void glGetQueryObjecti64v(uint id, uint pname, long* @params) { StubStats.Record("glGetQueryObjecti64v"); }
     public static void glGetQueryObjectui64v(uint id, uint pname, ulong* @params) { StubStats.Record("glGetQueryObjectui64v"); }
     public static void glVertexAttribP1ui(uint index, uint type, byte normalized, uint value) { StubStats.Record("glVertexAttribP1ui"); }
     public static void glVertexAttribP1uiv(uint index, uint type, byte normalized, uint* value) { StubStats.Record("glVertexAttribP1uiv"); }
@@ -277,4 +242,290 @@ public static unsafe partial class GlAbi
     public static void glColorP4uiv(uint type, uint* color) { StubStats.Record("glColorP4uiv"); }
     public static void glSecondaryColorP3ui(uint type, uint color) { StubStats.Record("glSecondaryColorP3ui"); }
     public static void glSecondaryColorP3uiv(uint type, uint* color) { StubStats.Record("glSecondaryColorP3uiv"); }
+    public static void glMinSampleShading(float value) { StubStats.Record("glMinSampleShading"); }
+    public static void glBlendEquationi(uint buf, uint mode) { StubStats.Record("glBlendEquationi"); }
+    public static void glBlendEquationSeparatei(uint buf, uint modeRGB, uint modeAlpha) { StubStats.Record("glBlendEquationSeparatei"); }
+    public static void glBlendFunci(uint buf, uint src, uint dst) { StubStats.Record("glBlendFunci"); }
+    public static void glBlendFuncSeparatei(uint buf, uint srcRGB, uint dstRGB, uint srcAlpha, uint dstAlpha) { StubStats.Record("glBlendFuncSeparatei"); }
+    public static void glDrawArraysIndirect(uint mode, void* indirect) { StubStats.Record("glDrawArraysIndirect"); }
+    public static void glDrawElementsIndirect(uint mode, uint type, void* indirect) { StubStats.Record("glDrawElementsIndirect"); }
+    public static void glUniform1d(int location, double x) { StubStats.Record("glUniform1d"); }
+    public static void glUniform2d(int location, double x, double y) { StubStats.Record("glUniform2d"); }
+    public static void glUniform3d(int location, double x, double y, double z) { StubStats.Record("glUniform3d"); }
+    public static void glUniform4d(int location, double x, double y, double z, double w) { StubStats.Record("glUniform4d"); }
+    public static void glUniform1dv(int location, int count, double* value) { StubStats.Record("glUniform1dv"); }
+    public static void glUniform2dv(int location, int count, double* value) { StubStats.Record("glUniform2dv"); }
+    public static void glUniform3dv(int location, int count, double* value) { StubStats.Record("glUniform3dv"); }
+    public static void glUniform4dv(int location, int count, double* value) { StubStats.Record("glUniform4dv"); }
+    public static void glUniformMatrix2dv(int location, int count, byte transpose, double* value) { StubStats.Record("glUniformMatrix2dv"); }
+    public static void glUniformMatrix3dv(int location, int count, byte transpose, double* value) { StubStats.Record("glUniformMatrix3dv"); }
+    public static void glUniformMatrix4dv(int location, int count, byte transpose, double* value) { StubStats.Record("glUniformMatrix4dv"); }
+    public static void glUniformMatrix2x3dv(int location, int count, byte transpose, double* value) { StubStats.Record("glUniformMatrix2x3dv"); }
+    public static void glUniformMatrix2x4dv(int location, int count, byte transpose, double* value) { StubStats.Record("glUniformMatrix2x4dv"); }
+    public static void glUniformMatrix3x2dv(int location, int count, byte transpose, double* value) { StubStats.Record("glUniformMatrix3x2dv"); }
+    public static void glUniformMatrix3x4dv(int location, int count, byte transpose, double* value) { StubStats.Record("glUniformMatrix3x4dv"); }
+    public static void glUniformMatrix4x2dv(int location, int count, byte transpose, double* value) { StubStats.Record("glUniformMatrix4x2dv"); }
+    public static void glUniformMatrix4x3dv(int location, int count, byte transpose, double* value) { StubStats.Record("glUniformMatrix4x3dv"); }
+    public static void glGetUniformdv(uint program, int location, double* @params) { StubStats.Record("glGetUniformdv"); }
+    public static int glGetSubroutineUniformLocation(uint program, uint shadertype, byte* name) { StubStats.Record("glGetSubroutineUniformLocation"); return default; }
+    public static uint glGetSubroutineIndex(uint program, uint shadertype, byte* name) { StubStats.Record("glGetSubroutineIndex"); return default; }
+    public static void glGetActiveSubroutineUniformiv(uint program, uint shadertype, uint index, uint pname, int* values) { StubStats.Record("glGetActiveSubroutineUniformiv"); }
+    public static void glGetActiveSubroutineUniformName(uint program, uint shadertype, uint index, int bufSize, int* length, byte* name) { StubStats.Record("glGetActiveSubroutineUniformName"); }
+    public static void glGetActiveSubroutineName(uint program, uint shadertype, uint index, int bufSize, int* length, byte* name) { StubStats.Record("glGetActiveSubroutineName"); }
+    public static void glUniformSubroutinesuiv(uint shadertype, int count, uint* indices) { StubStats.Record("glUniformSubroutinesuiv"); }
+    public static void glGetUniformSubroutineuiv(uint shadertype, int location, uint* @params) { StubStats.Record("glGetUniformSubroutineuiv"); }
+    public static void glGetProgramStageiv(uint program, uint shadertype, uint pname, int* values) { StubStats.Record("glGetProgramStageiv"); }
+    public static void glPatchParameteri(uint pname, int value) { StubStats.Record("glPatchParameteri"); }
+    public static void glPatchParameterfv(uint pname, float* values) { StubStats.Record("glPatchParameterfv"); }
+    public static void glBindTransformFeedback(uint target, uint id) { StubStats.Record("glBindTransformFeedback"); }
+    public static void glDeleteTransformFeedbacks(int n, uint* ids) { StubStats.Record("glDeleteTransformFeedbacks"); }
+    public static void glGenTransformFeedbacks(int n, uint* ids) { StubStats.Record("glGenTransformFeedbacks"); }
+    public static byte glIsTransformFeedback(uint id) { StubStats.Record("glIsTransformFeedback"); return default; }
+    public static void glPauseTransformFeedback() { StubStats.Record("glPauseTransformFeedback"); }
+    public static void glResumeTransformFeedback() { StubStats.Record("glResumeTransformFeedback"); }
+    public static void glDrawTransformFeedback(uint mode, uint id) { StubStats.Record("glDrawTransformFeedback"); }
+    public static void glDrawTransformFeedbackStream(uint mode, uint id, uint stream) { StubStats.Record("glDrawTransformFeedbackStream"); }
+    public static void glBeginQueryIndexed(uint target, uint index, uint id) { StubStats.Record("glBeginQueryIndexed"); }
+    public static void glEndQueryIndexed(uint target, uint index) { StubStats.Record("glEndQueryIndexed"); }
+    public static void glGetQueryIndexediv(uint target, uint index, uint pname, int* @params) { StubStats.Record("glGetQueryIndexediv"); }
+    public static void glReleaseShaderCompiler() { StubStats.Record("glReleaseShaderCompiler"); }
+    public static void glShaderBinary(int count, uint* shaders, uint binaryFormat, void* binary, int length) { StubStats.Record("glShaderBinary"); }
+    public static void glGetShaderPrecisionFormat(uint shadertype, uint precisiontype, int* range, int* precision) { StubStats.Record("glGetShaderPrecisionFormat"); }
+    public static void glDepthRangef(float n, float f) { StubStats.Record("glDepthRangef"); }
+    public static void glClearDepthf(float d) { StubStats.Record("glClearDepthf"); }
+    public static void glGetProgramBinary(uint program, int bufSize, int* length, uint* binaryFormat, void* binary) { StubStats.Record("glGetProgramBinary"); }
+    public static void glProgramBinary(uint program, uint binaryFormat, void* binary, int length) { StubStats.Record("glProgramBinary"); }
+    public static void glProgramParameteri(uint program, uint pname, int value) { StubStats.Record("glProgramParameteri"); }
+    public static void glUseProgramStages(uint pipeline, uint stages, uint program) { StubStats.Record("glUseProgramStages"); }
+    public static void glActiveShaderProgram(uint pipeline, uint program) { StubStats.Record("glActiveShaderProgram"); }
+    public static uint glCreateShaderProgramv(uint type, int count, byte** strings) { StubStats.Record("glCreateShaderProgramv"); return default; }
+    public static void glBindProgramPipeline(uint pipeline) { StubStats.Record("glBindProgramPipeline"); }
+    public static void glDeleteProgramPipelines(int n, uint* pipelines) { StubStats.Record("glDeleteProgramPipelines"); }
+    public static void glGenProgramPipelines(int n, uint* pipelines) { StubStats.Record("glGenProgramPipelines"); }
+    public static byte glIsProgramPipeline(uint pipeline) { StubStats.Record("glIsProgramPipeline"); return default; }
+    public static void glGetProgramPipelineiv(uint pipeline, uint pname, int* @params) { StubStats.Record("glGetProgramPipelineiv"); }
+    public static void glProgramUniform1i(uint program, int location, int v0) { StubStats.Record("glProgramUniform1i"); }
+    public static void glProgramUniform1iv(uint program, int location, int count, int* value) { StubStats.Record("glProgramUniform1iv"); }
+    public static void glProgramUniform1f(uint program, int location, float v0) { StubStats.Record("glProgramUniform1f"); }
+    public static void glProgramUniform1fv(uint program, int location, int count, float* value) { StubStats.Record("glProgramUniform1fv"); }
+    public static void glProgramUniform1d(uint program, int location, double v0) { StubStats.Record("glProgramUniform1d"); }
+    public static void glProgramUniform1dv(uint program, int location, int count, double* value) { StubStats.Record("glProgramUniform1dv"); }
+    public static void glProgramUniform1ui(uint program, int location, uint v0) { StubStats.Record("glProgramUniform1ui"); }
+    public static void glProgramUniform1uiv(uint program, int location, int count, uint* value) { StubStats.Record("glProgramUniform1uiv"); }
+    public static void glProgramUniform2i(uint program, int location, int v0, int v1) { StubStats.Record("glProgramUniform2i"); }
+    public static void glProgramUniform2iv(uint program, int location, int count, int* value) { StubStats.Record("glProgramUniform2iv"); }
+    public static void glProgramUniform2f(uint program, int location, float v0, float v1) { StubStats.Record("glProgramUniform2f"); }
+    public static void glProgramUniform2fv(uint program, int location, int count, float* value) { StubStats.Record("glProgramUniform2fv"); }
+    public static void glProgramUniform2d(uint program, int location, double v0, double v1) { StubStats.Record("glProgramUniform2d"); }
+    public static void glProgramUniform2dv(uint program, int location, int count, double* value) { StubStats.Record("glProgramUniform2dv"); }
+    public static void glProgramUniform2ui(uint program, int location, uint v0, uint v1) { StubStats.Record("glProgramUniform2ui"); }
+    public static void glProgramUniform2uiv(uint program, int location, int count, uint* value) { StubStats.Record("glProgramUniform2uiv"); }
+    public static void glProgramUniform3i(uint program, int location, int v0, int v1, int v2) { StubStats.Record("glProgramUniform3i"); }
+    public static void glProgramUniform3iv(uint program, int location, int count, int* value) { StubStats.Record("glProgramUniform3iv"); }
+    public static void glProgramUniform3f(uint program, int location, float v0, float v1, float v2) { StubStats.Record("glProgramUniform3f"); }
+    public static void glProgramUniform3fv(uint program, int location, int count, float* value) { StubStats.Record("glProgramUniform3fv"); }
+    public static void glProgramUniform3d(uint program, int location, double v0, double v1, double v2) { StubStats.Record("glProgramUniform3d"); }
+    public static void glProgramUniform3dv(uint program, int location, int count, double* value) { StubStats.Record("glProgramUniform3dv"); }
+    public static void glProgramUniform3ui(uint program, int location, uint v0, uint v1, uint v2) { StubStats.Record("glProgramUniform3ui"); }
+    public static void glProgramUniform3uiv(uint program, int location, int count, uint* value) { StubStats.Record("glProgramUniform3uiv"); }
+    public static void glProgramUniform4i(uint program, int location, int v0, int v1, int v2, int v3) { StubStats.Record("glProgramUniform4i"); }
+    public static void glProgramUniform4iv(uint program, int location, int count, int* value) { StubStats.Record("glProgramUniform4iv"); }
+    public static void glProgramUniform4f(uint program, int location, float v0, float v1, float v2, float v3) { StubStats.Record("glProgramUniform4f"); }
+    public static void glProgramUniform4fv(uint program, int location, int count, float* value) { StubStats.Record("glProgramUniform4fv"); }
+    public static void glProgramUniform4d(uint program, int location, double v0, double v1, double v2, double v3) { StubStats.Record("glProgramUniform4d"); }
+    public static void glProgramUniform4dv(uint program, int location, int count, double* value) { StubStats.Record("glProgramUniform4dv"); }
+    public static void glProgramUniform4ui(uint program, int location, uint v0, uint v1, uint v2, uint v3) { StubStats.Record("glProgramUniform4ui"); }
+    public static void glProgramUniform4uiv(uint program, int location, int count, uint* value) { StubStats.Record("glProgramUniform4uiv"); }
+    public static void glProgramUniformMatrix2fv(uint program, int location, int count, byte transpose, float* value) { StubStats.Record("glProgramUniformMatrix2fv"); }
+    public static void glProgramUniformMatrix3fv(uint program, int location, int count, byte transpose, float* value) { StubStats.Record("glProgramUniformMatrix3fv"); }
+    public static void glProgramUniformMatrix4fv(uint program, int location, int count, byte transpose, float* value) { StubStats.Record("glProgramUniformMatrix4fv"); }
+    public static void glProgramUniformMatrix2dv(uint program, int location, int count, byte transpose, double* value) { StubStats.Record("glProgramUniformMatrix2dv"); }
+    public static void glProgramUniformMatrix3dv(uint program, int location, int count, byte transpose, double* value) { StubStats.Record("glProgramUniformMatrix3dv"); }
+    public static void glProgramUniformMatrix4dv(uint program, int location, int count, byte transpose, double* value) { StubStats.Record("glProgramUniformMatrix4dv"); }
+    public static void glProgramUniformMatrix2x3fv(uint program, int location, int count, byte transpose, float* value) { StubStats.Record("glProgramUniformMatrix2x3fv"); }
+    public static void glProgramUniformMatrix3x2fv(uint program, int location, int count, byte transpose, float* value) { StubStats.Record("glProgramUniformMatrix3x2fv"); }
+    public static void glProgramUniformMatrix2x4fv(uint program, int location, int count, byte transpose, float* value) { StubStats.Record("glProgramUniformMatrix2x4fv"); }
+    public static void glProgramUniformMatrix4x2fv(uint program, int location, int count, byte transpose, float* value) { StubStats.Record("glProgramUniformMatrix4x2fv"); }
+    public static void glProgramUniformMatrix3x4fv(uint program, int location, int count, byte transpose, float* value) { StubStats.Record("glProgramUniformMatrix3x4fv"); }
+    public static void glProgramUniformMatrix4x3fv(uint program, int location, int count, byte transpose, float* value) { StubStats.Record("glProgramUniformMatrix4x3fv"); }
+    public static void glProgramUniformMatrix2x3dv(uint program, int location, int count, byte transpose, double* value) { StubStats.Record("glProgramUniformMatrix2x3dv"); }
+    public static void glProgramUniformMatrix3x2dv(uint program, int location, int count, byte transpose, double* value) { StubStats.Record("glProgramUniformMatrix3x2dv"); }
+    public static void glProgramUniformMatrix2x4dv(uint program, int location, int count, byte transpose, double* value) { StubStats.Record("glProgramUniformMatrix2x4dv"); }
+    public static void glProgramUniformMatrix4x2dv(uint program, int location, int count, byte transpose, double* value) { StubStats.Record("glProgramUniformMatrix4x2dv"); }
+    public static void glProgramUniformMatrix3x4dv(uint program, int location, int count, byte transpose, double* value) { StubStats.Record("glProgramUniformMatrix3x4dv"); }
+    public static void glProgramUniformMatrix4x3dv(uint program, int location, int count, byte transpose, double* value) { StubStats.Record("glProgramUniformMatrix4x3dv"); }
+    public static void glValidateProgramPipeline(uint pipeline) { StubStats.Record("glValidateProgramPipeline"); }
+    public static void glGetProgramPipelineInfoLog(uint pipeline, int bufSize, int* length, byte* infoLog) { StubStats.Record("glGetProgramPipelineInfoLog"); }
+    public static void glVertexAttribL1d(uint index, double x) { StubStats.Record("glVertexAttribL1d"); }
+    public static void glVertexAttribL2d(uint index, double x, double y) { StubStats.Record("glVertexAttribL2d"); }
+    public static void glVertexAttribL3d(uint index, double x, double y, double z) { StubStats.Record("glVertexAttribL3d"); }
+    public static void glVertexAttribL4d(uint index, double x, double y, double z, double w) { StubStats.Record("glVertexAttribL4d"); }
+    public static void glVertexAttribL1dv(uint index, double* v) { StubStats.Record("glVertexAttribL1dv"); }
+    public static void glVertexAttribL2dv(uint index, double* v) { StubStats.Record("glVertexAttribL2dv"); }
+    public static void glVertexAttribL3dv(uint index, double* v) { StubStats.Record("glVertexAttribL3dv"); }
+    public static void glVertexAttribL4dv(uint index, double* v) { StubStats.Record("glVertexAttribL4dv"); }
+    public static void glVertexAttribLPointer(uint index, int size, uint type, int stride, void* pointer) { StubStats.Record("glVertexAttribLPointer"); }
+    public static void glGetVertexAttribLdv(uint index, uint pname, double* @params) { StubStats.Record("glGetVertexAttribLdv"); }
+    public static void glViewportArrayv(uint first, int count, float* v) { StubStats.Record("glViewportArrayv"); }
+    public static void glViewportIndexedf(uint index, float x, float y, float w, float h) { StubStats.Record("glViewportIndexedf"); }
+    public static void glViewportIndexedfv(uint index, float* v) { StubStats.Record("glViewportIndexedfv"); }
+    public static void glScissorArrayv(uint first, int count, int* v) { StubStats.Record("glScissorArrayv"); }
+    public static void glScissorIndexed(uint index, int left, int bottom, int width, int height) { StubStats.Record("glScissorIndexed"); }
+    public static void glScissorIndexedv(uint index, int* v) { StubStats.Record("glScissorIndexedv"); }
+    public static void glDepthRangeArrayv(uint first, int count, double* v) { StubStats.Record("glDepthRangeArrayv"); }
+    public static void glDepthRangeIndexed(uint index, double n, double f) { StubStats.Record("glDepthRangeIndexed"); }
+    public static void glGetFloati_v(uint target, uint index, float* data) { StubStats.Record("glGetFloati_v"); }
+    public static void glGetDoublei_v(uint target, uint index, double* data) { StubStats.Record("glGetDoublei_v"); }
+    public static void glDrawArraysInstancedBaseInstance(uint mode, int first, int count, int instancecount, uint baseinstance) { StubStats.Record("glDrawArraysInstancedBaseInstance"); }
+    public static void glDrawElementsInstancedBaseInstance(uint mode, int count, uint type, void* indices, int instancecount, uint baseinstance) { StubStats.Record("glDrawElementsInstancedBaseInstance"); }
+    public static void glDrawElementsInstancedBaseVertexBaseInstance(uint mode, int count, uint type, void* indices, int instancecount, int basevertex, uint baseinstance) { StubStats.Record("glDrawElementsInstancedBaseVertexBaseInstance"); }
+    public static void glGetInternalformativ(uint target, uint internalformat, uint pname, int count, int* @params) { StubStats.Record("glGetInternalformativ"); }
+    public static void glGetActiveAtomicCounterBufferiv(uint program, uint bufferIndex, uint pname, int* @params) { StubStats.Record("glGetActiveAtomicCounterBufferiv"); }
+    public static void glBindImageTexture(uint unit, uint texture, int level, byte layered, int layer, uint access, uint format) { StubStats.Record("glBindImageTexture"); }
+    public static void glMemoryBarrier(uint barriers) { StubStats.Record("glMemoryBarrier"); }
+    public static void glTexStorage1D(uint target, int levels, uint internalformat, int width) { StubStats.Record("glTexStorage1D"); }
+    public static void glTexStorage3D(uint target, int levels, uint internalformat, int width, int height, int depth) { StubStats.Record("glTexStorage3D"); }
+    public static void glDrawTransformFeedbackInstanced(uint mode, uint id, int instancecount) { StubStats.Record("glDrawTransformFeedbackInstanced"); }
+    public static void glDrawTransformFeedbackStreamInstanced(uint mode, uint id, uint stream, int instancecount) { StubStats.Record("glDrawTransformFeedbackStreamInstanced"); }
+    public static void glClearBufferData(uint target, uint internalformat, uint format, uint type, void* data) { StubStats.Record("glClearBufferData"); }
+    public static void glClearBufferSubData(uint target, uint internalformat, nint offset, nint size, uint format, uint type, void* data) { StubStats.Record("glClearBufferSubData"); }
+    public static void glDispatchCompute(uint num_groups_x, uint num_groups_y, uint num_groups_z) { StubStats.Record("glDispatchCompute"); }
+    public static void glDispatchComputeIndirect(nint indirect) { StubStats.Record("glDispatchComputeIndirect"); }
+    public static void glCopyImageSubData(uint srcName, uint srcTarget, int srcLevel, int srcX, int srcY, int srcZ, uint dstName, uint dstTarget, int dstLevel, int dstX, int dstY, int dstZ, int srcWidth, int srcHeight, int srcDepth) { StubStats.Record("glCopyImageSubData"); }
+    public static void glFramebufferParameteri(uint target, uint pname, int param) { StubStats.Record("glFramebufferParameteri"); }
+    public static void glGetFramebufferParameteriv(uint target, uint pname, int* @params) { StubStats.Record("glGetFramebufferParameteriv"); }
+    public static void glGetInternalformati64v(uint target, uint internalformat, uint pname, int count, long* @params) { StubStats.Record("glGetInternalformati64v"); }
+    public static void glInvalidateTexSubImage(uint texture, int level, int xoffset, int yoffset, int zoffset, int width, int height, int depth) { StubStats.Record("glInvalidateTexSubImage"); }
+    public static void glInvalidateTexImage(uint texture, int level) { StubStats.Record("glInvalidateTexImage"); }
+    public static void glInvalidateBufferSubData(uint buffer, nint offset, nint length) { StubStats.Record("glInvalidateBufferSubData"); }
+    public static void glInvalidateBufferData(uint buffer) { StubStats.Record("glInvalidateBufferData"); }
+    public static void glInvalidateFramebuffer(uint target, int numAttachments, uint* attachments) { StubStats.Record("glInvalidateFramebuffer"); }
+    public static void glInvalidateSubFramebuffer(uint target, int numAttachments, uint* attachments, int x, int y, int width, int height) { StubStats.Record("glInvalidateSubFramebuffer"); }
+    public static void glMultiDrawArraysIndirect(uint mode, void* indirect, int drawcount, int stride) { StubStats.Record("glMultiDrawArraysIndirect"); }
+    public static void glMultiDrawElementsIndirect(uint mode, uint type, void* indirect, int drawcount, int stride) { StubStats.Record("glMultiDrawElementsIndirect"); }
+    public static void glGetProgramInterfaceiv(uint program, uint programInterface, uint pname, int* @params) { StubStats.Record("glGetProgramInterfaceiv"); }
+    public static uint glGetProgramResourceIndex(uint program, uint programInterface, byte* name) { StubStats.Record("glGetProgramResourceIndex"); return default; }
+    public static void glGetProgramResourceName(uint program, uint programInterface, uint index, int bufSize, int* length, byte* name) { StubStats.Record("glGetProgramResourceName"); }
+    public static void glGetProgramResourceiv(uint program, uint programInterface, uint index, int propCount, uint* props, int count, int* length, int* @params) { StubStats.Record("glGetProgramResourceiv"); }
+    public static int glGetProgramResourceLocation(uint program, uint programInterface, byte* name) { StubStats.Record("glGetProgramResourceLocation"); return default; }
+    public static int glGetProgramResourceLocationIndex(uint program, uint programInterface, byte* name) { StubStats.Record("glGetProgramResourceLocationIndex"); return default; }
+    public static void glShaderStorageBlockBinding(uint program, uint storageBlockIndex, uint storageBlockBinding) { StubStats.Record("glShaderStorageBlockBinding"); }
+    public static void glTexBufferRange(uint target, uint internalformat, uint buffer, nint offset, nint size) { StubStats.Record("glTexBufferRange"); }
+    public static void glTexStorage2DMultisample(uint target, int samples, uint internalformat, int width, int height, byte fixedsamplelocations) { StubStats.Record("glTexStorage2DMultisample"); }
+    public static void glTexStorage3DMultisample(uint target, int samples, uint internalformat, int width, int height, int depth, byte fixedsamplelocations) { StubStats.Record("glTexStorage3DMultisample"); }
+    public static void glTextureView(uint texture, uint target, uint origtexture, uint internalformat, uint minlevel, uint numlevels, uint minlayer, uint numlayers) { StubStats.Record("glTextureView"); }
+    public static void glVertexAttribLFormat(uint attribindex, int size, uint type, uint relativeoffset) { StubStats.Record("glVertexAttribLFormat"); }
+    public static void glVertexBindingDivisor(uint bindingindex, uint divisor) { StubStats.Record("glVertexBindingDivisor"); }
+    public static void glClearTexImage(uint texture, int level, uint format, uint type, void* data) { StubStats.Record("glClearTexImage"); }
+    public static void glClearTexSubImage(uint texture, int level, int xoffset, int yoffset, int zoffset, int width, int height, int depth, uint format, uint type, void* data) { StubStats.Record("glClearTexSubImage"); }
+    public static void glBindBuffersBase(uint target, uint first, int count, uint* buffers) { StubStats.Record("glBindBuffersBase"); }
+    public static void glBindBuffersRange(uint target, uint first, int count, uint* buffers, nint* offsets, nint* sizes) { StubStats.Record("glBindBuffersRange"); }
+    public static void glBindTextures(uint first, int count, uint* textures) { StubStats.Record("glBindTextures"); }
+    public static void glBindSamplers(uint first, int count, uint* samplers) { StubStats.Record("glBindSamplers"); }
+    public static void glBindImageTextures(uint first, int count, uint* textures) { StubStats.Record("glBindImageTextures"); }
+    public static void glBindVertexBuffers(uint first, int count, uint* buffers, nint* offsets, int* strides) { StubStats.Record("glBindVertexBuffers"); }
+    public static void glClipControl(uint origin, uint depth) { StubStats.Record("glClipControl"); }
+    public static void glCreateTransformFeedbacks(int n, uint* ids) { StubStats.Record("glCreateTransformFeedbacks"); }
+    public static void glTransformFeedbackBufferBase(uint xfb, uint index, uint buffer) { StubStats.Record("glTransformFeedbackBufferBase"); }
+    public static void glTransformFeedbackBufferRange(uint xfb, uint index, uint buffer, nint offset, nint size) { StubStats.Record("glTransformFeedbackBufferRange"); }
+    public static void glGetTransformFeedbackiv(uint xfb, uint pname, int* param) { StubStats.Record("glGetTransformFeedbackiv"); }
+    public static void glGetTransformFeedbacki_v(uint xfb, uint pname, uint index, int* param) { StubStats.Record("glGetTransformFeedbacki_v"); }
+    public static void glGetTransformFeedbacki64_v(uint xfb, uint pname, uint index, long* param) { StubStats.Record("glGetTransformFeedbacki64_v"); }
+    public static void glClearNamedBufferData(uint buffer, uint internalformat, uint format, uint type, void* data) { StubStats.Record("glClearNamedBufferData"); }
+    public static void glClearNamedBufferSubData(uint buffer, uint internalformat, nint offset, nint size, uint format, uint type, void* data) { StubStats.Record("glClearNamedBufferSubData"); }
+    public static void glGetNamedBufferParameteriv(uint buffer, uint pname, int* @params) { StubStats.Record("glGetNamedBufferParameteriv"); }
+    public static void glGetNamedBufferParameteri64v(uint buffer, uint pname, long* @params) { StubStats.Record("glGetNamedBufferParameteri64v"); }
+    public static void glGetNamedBufferPointerv(uint buffer, uint pname, void** @params) { StubStats.Record("glGetNamedBufferPointerv"); }
+    public static void glNamedFramebufferParameteri(uint framebuffer, uint pname, int param) { StubStats.Record("glNamedFramebufferParameteri"); }
+    public static void glNamedFramebufferTextureLayer(uint framebuffer, uint attachment, uint texture, int level, int layer) { StubStats.Record("glNamedFramebufferTextureLayer"); }
+    public static void glNamedFramebufferDrawBuffer(uint framebuffer, uint buf) { StubStats.Record("glNamedFramebufferDrawBuffer"); }
+    public static void glNamedFramebufferDrawBuffers(uint framebuffer, int n, uint* bufs) { StubStats.Record("glNamedFramebufferDrawBuffers"); }
+    public static void glNamedFramebufferReadBuffer(uint framebuffer, uint src) { StubStats.Record("glNamedFramebufferReadBuffer"); }
+    public static void glInvalidateNamedFramebufferData(uint framebuffer, int numAttachments, uint* attachments) { StubStats.Record("glInvalidateNamedFramebufferData"); }
+    public static void glInvalidateNamedFramebufferSubData(uint framebuffer, int numAttachments, uint* attachments, int x, int y, int width, int height) { StubStats.Record("glInvalidateNamedFramebufferSubData"); }
+    public static void glClearNamedFramebufferiv(uint framebuffer, uint buffer, int drawbuffer, int* value) { StubStats.Record("glClearNamedFramebufferiv"); }
+    public static void glClearNamedFramebufferuiv(uint framebuffer, uint buffer, int drawbuffer, uint* value) { StubStats.Record("glClearNamedFramebufferuiv"); }
+    public static void glClearNamedFramebufferfv(uint framebuffer, uint buffer, int drawbuffer, float* value) { StubStats.Record("glClearNamedFramebufferfv"); }
+    public static void glClearNamedFramebufferfi(uint framebuffer, uint buffer, int drawbuffer, float depth, int stencil) { StubStats.Record("glClearNamedFramebufferfi"); }
+    public static void glGetNamedFramebufferParameteriv(uint framebuffer, uint pname, int* param) { StubStats.Record("glGetNamedFramebufferParameteriv"); }
+    public static void glGetNamedFramebufferAttachmentParameteriv(uint framebuffer, uint attachment, uint pname, int* @params) { StubStats.Record("glGetNamedFramebufferAttachmentParameteriv"); }
+    public static void glNamedRenderbufferStorage(uint renderbuffer, uint internalformat, int width, int height) { StubStats.Record("glNamedRenderbufferStorage"); }
+    public static void glNamedRenderbufferStorageMultisample(uint renderbuffer, int samples, uint internalformat, int width, int height) { StubStats.Record("glNamedRenderbufferStorageMultisample"); }
+    public static void glGetNamedRenderbufferParameteriv(uint renderbuffer, uint pname, int* @params) { StubStats.Record("glGetNamedRenderbufferParameteriv"); }
+    public static void glTextureBuffer(uint texture, uint internalformat, uint buffer) { StubStats.Record("glTextureBuffer"); }
+    public static void glTextureBufferRange(uint texture, uint internalformat, uint buffer, nint offset, nint size) { StubStats.Record("glTextureBufferRange"); }
+    public static void glTextureStorage1D(uint texture, int levels, uint internalformat, int width) { StubStats.Record("glTextureStorage1D"); }
+    public static void glTextureStorage2D(uint texture, int levels, uint internalformat, int width, int height) { StubStats.Record("glTextureStorage2D"); }
+    public static void glTextureStorage3D(uint texture, int levels, uint internalformat, int width, int height, int depth) { StubStats.Record("glTextureStorage3D"); }
+    public static void glTextureStorage2DMultisample(uint texture, int samples, uint internalformat, int width, int height, byte fixedsamplelocations) { StubStats.Record("glTextureStorage2DMultisample"); }
+    public static void glTextureStorage3DMultisample(uint texture, int samples, uint internalformat, int width, int height, int depth, byte fixedsamplelocations) { StubStats.Record("glTextureStorage3DMultisample"); }
+    public static void glTextureSubImage1D(uint texture, int level, int xoffset, int width, uint format, uint type, void* pixels) { StubStats.Record("glTextureSubImage1D"); }
+    public static void glTextureSubImage2D(uint texture, int level, int xoffset, int yoffset, int width, int height, uint format, uint type, void* pixels) { StubStats.Record("glTextureSubImage2D"); }
+    public static void glTextureSubImage3D(uint texture, int level, int xoffset, int yoffset, int zoffset, int width, int height, int depth, uint format, uint type, void* pixels) { StubStats.Record("glTextureSubImage3D"); }
+    public static void glCompressedTextureSubImage1D(uint texture, int level, int xoffset, int width, uint format, int imageSize, void* data) { StubStats.Record("glCompressedTextureSubImage1D"); }
+    public static void glCompressedTextureSubImage2D(uint texture, int level, int xoffset, int yoffset, int width, int height, uint format, int imageSize, void* data) { StubStats.Record("glCompressedTextureSubImage2D"); }
+    public static void glCompressedTextureSubImage3D(uint texture, int level, int xoffset, int yoffset, int zoffset, int width, int height, int depth, uint format, int imageSize, void* data) { StubStats.Record("glCompressedTextureSubImage3D"); }
+    public static void glCopyTextureSubImage1D(uint texture, int level, int xoffset, int x, int y, int width) { StubStats.Record("glCopyTextureSubImage1D"); }
+    public static void glCopyTextureSubImage2D(uint texture, int level, int xoffset, int yoffset, int x, int y, int width, int height) { StubStats.Record("glCopyTextureSubImage2D"); }
+    public static void glCopyTextureSubImage3D(uint texture, int level, int xoffset, int yoffset, int zoffset, int x, int y, int width, int height) { StubStats.Record("glCopyTextureSubImage3D"); }
+    public static void glTextureParameterf(uint texture, uint pname, float param) { StubStats.Record("glTextureParameterf"); }
+    public static void glTextureParameterfv(uint texture, uint pname, float* param) { StubStats.Record("glTextureParameterfv"); }
+    public static void glTextureParameteri(uint texture, uint pname, int param) { StubStats.Record("glTextureParameteri"); }
+    public static void glTextureParameterIiv(uint texture, uint pname, int* @params) { StubStats.Record("glTextureParameterIiv"); }
+    public static void glTextureParameterIuiv(uint texture, uint pname, uint* @params) { StubStats.Record("glTextureParameterIuiv"); }
+    public static void glTextureParameteriv(uint texture, uint pname, int* param) { StubStats.Record("glTextureParameteriv"); }
+    public static void glBindTextureUnit(uint unit, uint texture) { StubStats.Record("glBindTextureUnit"); }
+    public static void glGetTextureImage(uint texture, int level, uint format, uint type, int bufSize, void* pixels) { StubStats.Record("glGetTextureImage"); }
+    public static void glGetCompressedTextureImage(uint texture, int level, int bufSize, void* pixels) { StubStats.Record("glGetCompressedTextureImage"); }
+    public static void glGetTextureLevelParameterfv(uint texture, int level, uint pname, float* @params) { StubStats.Record("glGetTextureLevelParameterfv"); }
+    public static void glGetTextureLevelParameteriv(uint texture, int level, uint pname, int* @params) { StubStats.Record("glGetTextureLevelParameteriv"); }
+    public static void glGetTextureParameterfv(uint texture, uint pname, float* @params) { StubStats.Record("glGetTextureParameterfv"); }
+    public static void glGetTextureParameterIiv(uint texture, uint pname, int* @params) { StubStats.Record("glGetTextureParameterIiv"); }
+    public static void glGetTextureParameterIuiv(uint texture, uint pname, uint* @params) { StubStats.Record("glGetTextureParameterIuiv"); }
+    public static void glGetTextureParameteriv(uint texture, uint pname, int* @params) { StubStats.Record("glGetTextureParameteriv"); }
+    public static void glCreateVertexArrays(int n, uint* arrays) { StubStats.Record("glCreateVertexArrays"); }
+    public static void glDisableVertexArrayAttrib(uint vaobj, uint index) { StubStats.Record("glDisableVertexArrayAttrib"); }
+    public static void glEnableVertexArrayAttrib(uint vaobj, uint index) { StubStats.Record("glEnableVertexArrayAttrib"); }
+    public static void glVertexArrayElementBuffer(uint vaobj, uint buffer) { StubStats.Record("glVertexArrayElementBuffer"); }
+    public static void glVertexArrayVertexBuffer(uint vaobj, uint bindingindex, uint buffer, nint offset, int stride) { StubStats.Record("glVertexArrayVertexBuffer"); }
+    public static void glVertexArrayVertexBuffers(uint vaobj, uint first, int count, uint* buffers, nint* offsets, int* strides) { StubStats.Record("glVertexArrayVertexBuffers"); }
+    public static void glVertexArrayAttribBinding(uint vaobj, uint attribindex, uint bindingindex) { StubStats.Record("glVertexArrayAttribBinding"); }
+    public static void glVertexArrayAttribFormat(uint vaobj, uint attribindex, int size, uint type, byte normalized, uint relativeoffset) { StubStats.Record("glVertexArrayAttribFormat"); }
+    public static void glVertexArrayAttribIFormat(uint vaobj, uint attribindex, int size, uint type, uint relativeoffset) { StubStats.Record("glVertexArrayAttribIFormat"); }
+    public static void glVertexArrayAttribLFormat(uint vaobj, uint attribindex, int size, uint type, uint relativeoffset) { StubStats.Record("glVertexArrayAttribLFormat"); }
+    public static void glVertexArrayBindingDivisor(uint vaobj, uint bindingindex, uint divisor) { StubStats.Record("glVertexArrayBindingDivisor"); }
+    public static void glGetVertexArrayiv(uint vaobj, uint pname, int* param) { StubStats.Record("glGetVertexArrayiv"); }
+    public static void glGetVertexArrayIndexediv(uint vaobj, uint index, uint pname, int* param) { StubStats.Record("glGetVertexArrayIndexediv"); }
+    public static void glGetVertexArrayIndexed64iv(uint vaobj, uint index, uint pname, long* param) { StubStats.Record("glGetVertexArrayIndexed64iv"); }
+    public static void glCreateSamplers(int n, uint* samplers) { StubStats.Record("glCreateSamplers"); }
+    public static void glCreateProgramPipelines(int n, uint* pipelines) { StubStats.Record("glCreateProgramPipelines"); }
+    public static void glCreateQueries(uint target, int n, uint* ids) { StubStats.Record("glCreateQueries"); }
+    public static void glGetQueryBufferObjecti64v(uint id, uint buffer, uint pname, nint offset) { StubStats.Record("glGetQueryBufferObjecti64v"); }
+    public static void glGetQueryBufferObjectiv(uint id, uint buffer, uint pname, nint offset) { StubStats.Record("glGetQueryBufferObjectiv"); }
+    public static void glGetQueryBufferObjectui64v(uint id, uint buffer, uint pname, nint offset) { StubStats.Record("glGetQueryBufferObjectui64v"); }
+    public static void glGetQueryBufferObjectuiv(uint id, uint buffer, uint pname, nint offset) { StubStats.Record("glGetQueryBufferObjectuiv"); }
+    public static void glMemoryBarrierByRegion(uint barriers) { StubStats.Record("glMemoryBarrierByRegion"); }
+    public static void glGetTextureSubImage(uint texture, int level, int xoffset, int yoffset, int zoffset, int width, int height, int depth, uint format, uint type, int bufSize, void* pixels) { StubStats.Record("glGetTextureSubImage"); }
+    public static void glGetCompressedTextureSubImage(uint texture, int level, int xoffset, int yoffset, int zoffset, int width, int height, int depth, int bufSize, void* pixels) { StubStats.Record("glGetCompressedTextureSubImage"); }
+    public static uint glGetGraphicsResetStatus() { StubStats.Record("glGetGraphicsResetStatus"); return default; }
+    public static void glGetnCompressedTexImage(uint target, int lod, int bufSize, void* pixels) { StubStats.Record("glGetnCompressedTexImage"); }
+    public static void glGetnTexImage(uint target, int level, uint format, uint type, int bufSize, void* pixels) { StubStats.Record("glGetnTexImage"); }
+    public static void glGetnUniformdv(uint program, int location, int bufSize, double* @params) { StubStats.Record("glGetnUniformdv"); }
+    public static void glGetnUniformfv(uint program, int location, int bufSize, float* @params) { StubStats.Record("glGetnUniformfv"); }
+    public static void glGetnUniformiv(uint program, int location, int bufSize, int* @params) { StubStats.Record("glGetnUniformiv"); }
+    public static void glGetnUniformuiv(uint program, int location, int bufSize, uint* @params) { StubStats.Record("glGetnUniformuiv"); }
+    public static void glReadnPixels(int x, int y, int width, int height, uint format, uint type, int bufSize, void* data) { StubStats.Record("glReadnPixels"); }
+    public static void glGetnMapdv(uint target, uint query, int bufSize, double* v) { StubStats.Record("glGetnMapdv"); }
+    public static void glGetnMapfv(uint target, uint query, int bufSize, float* v) { StubStats.Record("glGetnMapfv"); }
+    public static void glGetnMapiv(uint target, uint query, int bufSize, int* v) { StubStats.Record("glGetnMapiv"); }
+    public static void glGetnPixelMapfv(uint map, int bufSize, float* values) { StubStats.Record("glGetnPixelMapfv"); }
+    public static void glGetnPixelMapuiv(uint map, int bufSize, uint* values) { StubStats.Record("glGetnPixelMapuiv"); }
+    public static void glGetnPixelMapusv(uint map, int bufSize, ushort* values) { StubStats.Record("glGetnPixelMapusv"); }
+    public static void glGetnPolygonStipple(int bufSize, byte* pattern) { StubStats.Record("glGetnPolygonStipple"); }
+    public static void glGetnColorTable(uint target, uint format, uint type, int bufSize, void* table) { StubStats.Record("glGetnColorTable"); }
+    public static void glGetnConvolutionFilter(uint target, uint format, uint type, int bufSize, void* image) { StubStats.Record("glGetnConvolutionFilter"); }
+    public static void glGetnSeparableFilter(uint target, uint format, uint type, int rowBufSize, void* row, int columnBufSize, void* column, void* span) { StubStats.Record("glGetnSeparableFilter"); }
+    public static void glGetnHistogram(uint target, byte reset, uint format, uint type, int bufSize, void* values) { StubStats.Record("glGetnHistogram"); }
+    public static void glGetnMinmax(uint target, byte reset, uint format, uint type, int bufSize, void* values) { StubStats.Record("glGetnMinmax"); }
+    public static void glTextureBarrier() { StubStats.Record("glTextureBarrier"); }
 }

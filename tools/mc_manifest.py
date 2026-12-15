@@ -201,12 +201,12 @@ def main() -> int:
 
     out = []
     w = out.append
-    w("# Minecraft ↔ FeatherRender OpenGL 覆盖度清单（Phase 0）")
+    w("# Minecraft ↔ FeatherRender OpenGL 覆盖度清单")
     w("")
     w(f"- 客户端 jar：`{os.path.basename(args.jar)}`")
     w(f"- 扫描客户端 jar 内 {nclasses} 个 class 的常量池（原版客户端为混淆包名，全量扫描）")
     w(f"- MC 引用到的 LWJGL `org.lwjgl.opengl.*` 方法：**{len(by_method)} 个不同方法名**（{sum(by_method.values())} 处引用），映射为 **{len(rows)} 个 GL C 入口**")
-    w(f"- FeatherRender.Native（libGL）当前导出 GL 3.3 core 命令 {len(exports)} 条：其中**已适配 {impl_n}**、stub {stub_n}")
+    w(f"- FeatherRender.Native（libGL）当前导出 GL 4.5 core + KHR_debug 命令 {len(exports)} 条：其中**已适配 {impl_n}**、stub {stub_n}")
     w(f"- MC 用到的入口里：已适配 **{used_impl}** / stub {used_stub} / 未导出缺失 **{used_missing}**")
     w("")
     w("## 1. MC 实际调用的 GL 入口")
@@ -219,24 +219,30 @@ def main() -> int:
     w("")
     w("## 2. 原版着色器（`assets/minecraft/shaders`）用到的 GLSL 特性")
     w("")
-    w(f"共 {nfiles} 个文件，其中 GLSL 源码 {nglsl} 个。FeatherRender 当前解析器**全部不支持**以下前 6 项之外的多数特性：")
+    w(f"共 {nfiles} 个文件，其中 GLSL 源码 {nglsl} 个。Phase 2 已把 GLSL 前端扩到能编译 / 链接原版 MC 的全部着色器：")
     w("")
     w("| GLSL 特性 | 出现次数 | FeatherRender 现状 |")
     w("|---|---|---|")
-    current = {"#version 指令": "跳过该行（支持）", "#moj_import（MC 自己的 include 预处理器）": "不支持（需在 MC 预处理后或自行实现）",
-               "sampler2D 采样": "支持 texture()", "for 循环": "不支持", "while 循环": "不支持",
-               "discard": "不支持", "非 main 的自定义函数": "不支持", "数组声明 / 索引": "不支持",
-               "结构体 struct": "不支持", "uniform 块（UBO）": "不支持", "整型顶点属性（ivec2/ivec3/ivec4）": "部分（ivec 类型存在）",
-               "#define 宏": "不支持", "gl_FragDepth 写入": "不支持", "多个颜色输出（MRT）": "不支持"}
+    current = {"#version 指令": "跳过该行（支持）", "#moj_import（MC 自己的 include 预处理器）": "支持（Phase 2 预处理，含 #include）",
+               "sampler2D 采样": "支持 texture() / texelFetch()", "for 循环": "支持", "while 循环": "支持",
+               "discard": "支持", "非 main 的自定义函数": "支持", "数组声明 / 索引": "支持",
+               "结构体 struct": "出现 0 次（未实现）", "uniform 块（UBO）": "支持，std140 布局回填（Phase 3）",
+               "整型顶点属性（ivec2/ivec3/ivec4）": "支持（ivec 类型 + glVertexAttribIPointer）",
+               "#define 宏": "支持（对象式 #define/#undef 与 #ifdef/#if…）", "gl_FragDepth 写入": "出现 0 次（未实现）",
+               "多个颜色输出（MRT）": "编译接受；渲染取第一路输出"}
     for label, _, _ in SHADER_FEATURES:
         w(f"| {label} | {feat[label]} | {current.get(label, '不支持')} |")
     w("")
-    w("## 3. 结论 / 下一步")
+    w("## 3. 阶段进展")
     w("")
-    w("- Phase 1（已完成原型）：`src/FeatherRender.Native` 把 GL 3.3 core 的 374 条命令全部按 C ABI 导出为 `libGL.dylib`，")
-    w("  102 条转发到 FeatherRender 已有实现，其余走 stub 并记录。`tests/McGlHarness` 用纯 C + dlopen 验证通过。")
-    w("- 真正跑 MC 前必须补：上表「缺失 / stub」里 MC 启动会用到的 GL 入口（FBO 相关、`glBlitFramebuffer`、`glMapBufferRange`、")
-    w("  `glFenceSync`、`glGetString` 的扩展列表、`glGetIntegerv` 更多查询项、`glPolygonOffset`、`glScissor` 等），以及第 2 节全部 GLSL 特性。")
+    w("- **Phase 1（已完成）**：`src/FeatherRender.Native` 把 GL 3.3 core 的 374 条命令按 C ABI 导出为 `libGL.dylib`，")
+    w("  `tests/McGlHarness` 用纯 C + dlopen 验证渲染与像素回读。")
+    w("- **Phase 2（已完成）**：GLSL 前端补齐 `#moj_import`、函数、UBO、数组、循环、`discard`，")
+    w("  原版 MC 的 88 个着色器文件（core 73 / post 15）全部编译、配对链接全部通过。")
+    w("- **Phase 3（已完成）**：导出面扩到 **GL 4.5 core + KHR_debug**（715 条命令，手写适配 192 条）；")
+    w("  补齐 DSA 命名对象、buffer storage / PBO 映射、UBO std140 回填、顶点 attrib binding、blit、sync、query")
+    w("  与 KHR_debug 回调 / debug group / 对象标签。MC 引用的 113 个 GL 入口已**全部适配**（缺失 0 / stub 0）。")
+    w("- **下一步**：假 GLFW（窗口 / 输入 / 上下文）与画面呈现，尝试启动原版 MC。")
     open(args.out, "w", encoding="utf-8").write("\n".join(out) + "\n")
     print(f"写出 {args.out}：LWJGL 方法 {len(by_method)} 个 → C 入口 {len(rows)} 个（已适配 {used_impl} / stub {used_stub} / 缺失 {used_missing}）")
     return 0

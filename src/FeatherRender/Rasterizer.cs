@@ -20,6 +20,7 @@ internal static unsafe class Rasterizer
     public static void Draw(uint mode, int first, int count, nint indexOffset, uint indexType, int instanceCount,
         bool indexed, LinkedProgramData data, FramebufferObject fb, VertexArrayObject vao)
     {
+        GL.SyncUniformBlocks(data);
         var vs = data.Vertex;
         var fs = data.Fragment;
         var colorBuf = GL.ResolveColor(fb);
@@ -171,8 +172,9 @@ internal static unsafe class Rasterizer
             if (k < 0) continue;
             var vtype = unit.InputTypes[k];
             ref readonly var a = ref vao.Attribs[loc];
-            if (!a.Enabled || a.Buffer == 0) continue;
-            var buf = GL.s_buffers.GetValueOrDefault(a.Buffer);
+            uint bufId = a.UsesBinding ? vao.Bindings[a.Binding].Buffer : a.Buffer;
+            if (!a.Enabled || bufId == 0) continue;
+            var buf = GL.s_buffers.GetValueOrDefault(bufId);
             if (buf is null || buf.Data.Length == 0) continue;
 
             int divisor = vao.Divisors[loc];
@@ -180,8 +182,10 @@ internal static unsafe class Rasterizer
             if (elemIndex < 0) continue;
 
             int compSize = TypeSize(a.Type);
-            int stride = a.Stride != 0 ? a.Stride : compSize * a.Size;
-            long offset = (long)a.Offset + (long)elemIndex * stride;
+            int bindStride = a.UsesBinding ? vao.Bindings[a.Binding].Stride : a.Stride;
+            nint bindOffset = a.UsesBinding ? vao.Bindings[a.Binding].Offset + a.Offset : a.Offset;
+            int stride = bindStride != 0 ? bindStride : compSize * a.Size;
+            long offset = (long)bindOffset + (long)elemIndex * stride;
             if (offset < 0 || offset + compSize * a.Size > buf.Data.Length) continue;
 
             Span<float> c = stackalloc float[4];

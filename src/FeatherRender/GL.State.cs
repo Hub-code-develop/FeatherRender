@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+using System.Runtime.InteropServices;
 using FeatherRender.Glsl;
 
 namespace FeatherRender;
@@ -142,8 +143,35 @@ public static partial class GL
     public const uint GL_OUT_OF_MEMORY = 0x0505;
     public const uint GL_INVALID_FRAMEBUFFER_OPERATION = 0x0506;
 
+    // ---- GL 4.x：buffer storage / mapping / DSA / UBO / sync / query
+    public const uint GL_UNIFORM_BUFFER = 0x8A11;
+    public const uint GL_PIXEL_PACK_BUFFER = 0x88EB, GL_PIXEL_UNPACK_BUFFER = 0x88EC;
+    public const uint GL_COPY_READ_BUFFER = 0x8F36, GL_COPY_WRITE_BUFFER = 0x8F37;
+    public const uint GL_TRANSFORM_FEEDBACK_BUFFER = 0x8C8E;
+    public const uint GL_MAP_READ_BIT = 0x0001, GL_MAP_WRITE_BIT = 0x0002;
+    public const uint GL_MAP_INVALIDATE_RANGE_BIT = 0x0004, GL_MAP_INVALIDATE_BUFFER_BIT = 0x0008;
+    public const uint GL_MAP_FLUSH_EXPLICIT_BIT = 0x0010, GL_MAP_UNSYNCHRONIZED_BIT = 0x0020;
+    public const uint GL_DYNAMIC_STORAGE_BIT = 0x0100, GL_CLIENT_STORAGE_BIT = 0x0200;
+    public const uint GL_SYNC_GPU_COMMANDS_COMPLETE = 0x9117;
+    public const uint GL_ALREADY_SIGNALED = 0x911A, GL_TIMEOUT_EXPIRED = 0x911B;
+    public const uint GL_CONDITION_SATISFIED = 0x911C, GL_WAIT_FAILED = 0x911D;
+    public const uint GL_SYNC_FLUSH_COMMANDS_BIT = 0x00000001;
+    public const ulong GL_TIMEOUT_IGNORED = 0xFFFFFFFFFFFFFFFF;
+    public const uint GL_COLOR = 0x1800, GL_DEPTH = 0x1801, GL_STENCIL = 0x1802;
+    public const uint GL_MAX_UNIFORM_BUFFER_BINDINGS = 0x8A2F, GL_MAX_UNIFORM_BLOCK_SIZE = 0x8A30;
+    public const uint GL_UNIFORM_BLOCK_DATA_SIZE = 0x8A40, GL_UNIFORM_BLOCK_ACTIVE_UNIFORMS = 0x8A42;
+    public const uint GL_UNIFORM_BLOCK_BINDING = 0x8A3F;
+    public const uint GL_UNIFORM_OFFSET = 0x8A3C, GL_UNIFORM_SIZE = 0x8A3D, GL_UNIFORM_TYPE = 0x8A37;
+    public const uint GL_ACTIVE_UNIFORM_BLOCKS = 0x8A36;
+    public const uint GL_UNIFORM_BUFFER_BINDING = 0x8A28, GL_UNIFORM_BUFFER_START = 0x8A29, GL_UNIFORM_BUFFER_SIZE = 0x8A2A;
+    public const uint GL_QUERY_RESULT = 0x8866, GL_QUERY_RESULT_AVAILABLE = 0x8867;
+    public const uint GL_SAMPLES_PASSED = 0x8914, GL_ANY_SAMPLES_PASSED = 0x8C2F;
+    public const uint GL_TEXTURE_2D_ARRAY = 0x8C1A, GL_TEXTURE_3D = 0x806F;
+
     public const int MaxAttribs = 32;
     public const int MaxTextureUnits = 16;
+    public const int MaxVertexBufferBindings = 16;
+    public const int MaxUniformBufferBindings = 72;
 
     // ---------------------------------------------------------------- 内部对象模型
 
@@ -152,6 +180,9 @@ public static partial class GL
         public byte[] Data = [];
         public uint Target; // 最近一次绑定的目标（仅用于诊断）
         public int Size => Data.Length;
+        internal GCHandle Pin;      // glMapBufferRange 期间固定数组，供 native 直接读写
+        internal bool Mapped;
+        internal bool Immutable;    // glBufferStorage：存储不可变，glBufferData 会被拒绝
     }
 
     internal struct AttribInfo
@@ -164,14 +195,31 @@ public static partial class GL
         public int Stride;
         public nint Offset;
         public uint Buffer;
+        public int Binding;          // glVertexAttribBinding 指定的 buffer binding index
+        public bool UsesBinding;     // glVertexAttribFormat 系列：buffer/stride/offset 取自 binding
+    }
+
+    /// <summary>glBindVertexBuffer 定义的顶点缓冲绑定点。</summary>
+    internal struct BindingInfo
+    {
+        public uint Buffer;
+        public nint Offset;
+        public int Stride;
     }
 
     internal sealed class VertexArrayObject
     {
         public readonly AttribInfo[] Attribs = new AttribInfo[MaxAttribs];
         public readonly int[] Divisors = new int[MaxAttribs];
+        public readonly BindingInfo[] Bindings = new BindingInfo[MaxVertexBufferBindings];
         public uint ElementBuffer;
         public bool HasElementBuffer;
+    }
+
+    /// <summary>软件光栅化是同步的，fence 一创建即视为已 signaled。</summary>
+    internal sealed class SyncObject
+    {
+        public bool Signaled = true;
     }
 
     internal sealed class ShaderObject
@@ -205,8 +253,33 @@ public static partial class GL
         public int[] FragmentInputMap = [];     // 片元第 j 个 in ← 顶点第几个 out（-1 未匹配）
         public int VertexOutputCount;
         public readonly Dictionary<string, int> UniformLocations = new();
+        // ---- UBO：std140 布局查询与绑定
+        public UniformBlockData[] Blocks = [];
+        public readonly Dictionary<string, int> BlockIndexByName = new();
+        public readonly Dictionary<string, UniformBlockUniformInfo> UniformBlockLayout = new();
 
         public int GetUniformLocation(string name) => UniformLocations.TryGetValue(name, out int loc) ? loc : -1;
+    }
+
+    internal sealed class UniformBlockData
+    {
+        public string Name = "";
+        public int Size;
+        public int BindingPoint;
+        public int[] UniformIndices = [];  // 扁平 uniform location
+        public int[] Offsets = [];         // std140 字节偏移
+        public int[] Sizes = [];
+    }
+
+    internal readonly struct UniformBlockUniformInfo
+    {
+        public readonly int OffsetIndex;   // 扁平 uniform location
+        public readonly int Offset;        // std140 字节偏移
+        public readonly int Size;
+        public UniformBlockUniformInfo(int offsetIndex, int offset, int size)
+        {
+            OffsetIndex = offsetIndex; Offset = offset; Size = size;
+        }
     }
 
     internal sealed class TextureObject
@@ -293,6 +366,10 @@ public static partial class GL
     private static VertexArrayObject s_defaultVao = new();
 
     private static uint s_boundArrayBuffer;
+    private static uint s_boundPixelPackBuffer, s_boundPixelUnpackBuffer, s_boundUniformBuffer;
+    internal static readonly uint[] s_uniformBufferBindings = new uint[MaxUniformBufferBindings];
+    internal static readonly Dictionary<uint, SyncObject> s_syncObjects = new();
+    private static uint s_nextSync = 1;
     private static uint s_boundVertexArray;
     private static uint s_boundProgram;
     private static uint s_drawFramebuffer;
@@ -336,8 +413,11 @@ public static partial class GL
     public static void Initialize(int width = 256, int height = 256)
     {
         if (width <= 0 || height <= 0) throw new ArgumentOutOfRangeException(nameof(width), "帧缓冲尺寸必须为正");
+        foreach (var b in s_buffers.Values) if (b.Pin.IsAllocated) b.Pin.Free();
         s_buffers.Clear(); s_vaos.Clear(); s_shaders.Clear(); s_programs.Clear();
         s_textures.Clear(); s_renderbuffers.Clear(); s_framebuffers.Clear();
+        s_syncObjects.Clear(); s_nextSync = 1;
+        Array.Clear(s_uniformBufferBindings);
         s_nextBuffer = s_nextVao = s_nextShader = s_nextProgram = 1;
         s_nextTexture = s_nextRenderbuffer = s_nextFramebuffer = 1;
 
@@ -351,6 +431,7 @@ public static partial class GL
         s_defaultVao = new VertexArrayObject();
 
         s_boundArrayBuffer = 1; s_boundVertexArray = 0; s_boundProgram = 0;
+        s_boundPixelPackBuffer = s_boundPixelUnpackBuffer = s_boundUniformBuffer = 0;
         s_drawFramebuffer = 0; s_readFramebuffer = 0; s_boundRenderbuffer = 0;
         s_activeTextureUnit = 0;
         Array.Clear(s_boundTextures); Array.Clear(s_textureUnits);
@@ -369,6 +450,7 @@ public static partial class GL
         s_depthNear = 0f; s_depthFar = 1f;
         s_error = GL_NO_ERROR;
         s_exec = new ExecContext();
+        DebugReset();
         s_initialized = true;
     }
 
@@ -382,6 +464,9 @@ public static partial class GL
 
     internal static void SetError(uint error)
     {
+        if (error != GL_NO_ERROR)
+            RaiseDebugMessage(GL_DEBUG_SOURCE_API, GL_DEBUG_TYPE_ERROR, GL_DEBUG_SEVERITY_MEDIUM,
+                error, $"GL error 0x{error:X4}");
         if (s_error == GL_NO_ERROR) s_error = error;
     }
 
@@ -508,8 +593,8 @@ public static partial class GL
             case GL_MAX_TEXTURE_SIZE: return 16384;
             case GL_MAX_VERTEX_ATTRIBS: return MaxAttribs;
             case GL_MAX_TEXTURE_IMAGE_UNITS: return MaxTextureUnits;
-            case GL_MAJOR_VERSION: return 3;
-            case GL_MINOR_VERSION: return 3;
+            case GL_MAJOR_VERSION: return 4;
+            case GL_MINOR_VERSION: return 5;
             case GL_DEPTH_CLEAR_VALUE: return (int)s_clearDepth;
             default: SetError(GL_INVALID_ENUM); return 0;
         }
@@ -566,8 +651,14 @@ public static partial class GL
     {
         foreach (uint id in buffers)
         {
+            if (s_buffers.TryGetValue(id, out var old) && old.Pin.IsAllocated) old.Pin.Free();
             s_buffers.Remove(id);
             if (s_boundArrayBuffer == id) s_boundArrayBuffer = 0;
+            if (s_boundPixelPackBuffer == id) s_boundPixelPackBuffer = 0;
+            if (s_boundPixelUnpackBuffer == id) s_boundPixelUnpackBuffer = 0;
+            if (s_boundUniformBuffer == id) s_boundUniformBuffer = 0;
+            for (int i = 0; i < s_uniformBufferBindings.Length; i++)
+                if (s_uniformBufferBindings[i] == id) s_uniformBufferBindings[i] = 0;
             if (CurrentVao.ElementBuffer == id) CurrentVao.ElementBuffer = 0;
         }
     }
@@ -583,6 +674,13 @@ public static partial class GL
                 break;
             case GL_ELEMENT_ARRAY_BUFFER:
                 CurrentVao.ElementBuffer = buffer;
+                break;
+            case GL_PIXEL_PACK_BUFFER: s_boundPixelPackBuffer = buffer; break;
+            case GL_PIXEL_UNPACK_BUFFER: s_boundPixelUnpackBuffer = buffer; break;
+            case GL_UNIFORM_BUFFER: s_boundUniformBuffer = buffer; break;
+            case GL_COPY_READ_BUFFER:
+            case GL_COPY_WRITE_BUFFER:
+                // 与 ARRAY_BUFFER 共享绑定点：软件实现里拷贝直接按 id 取对象，这里只记录。
                 break;
             default:
                 SetError(GL_INVALID_ENUM);
@@ -628,10 +726,13 @@ public static partial class GL
         else src.Data.AsSpan((int)readOffset, (int)size).CopyTo(dst.Data.AsSpan((int)writeOffset));
     }
 
-    private static BufferObject? BoundBuffer(uint target) => target switch
+    internal static BufferObject? BoundBuffer(uint target) => target switch
     {
         GL_ARRAY_BUFFER => s_buffers.GetValueOrDefault(s_boundArrayBuffer),
         GL_ELEMENT_ARRAY_BUFFER => s_buffers.GetValueOrDefault(CurrentVao.ElementBuffer),
+        GL_PIXEL_PACK_BUFFER => s_buffers.GetValueOrDefault(s_boundPixelPackBuffer),
+        GL_PIXEL_UNPACK_BUFFER => s_buffers.GetValueOrDefault(s_boundPixelUnpackBuffer),
+        GL_UNIFORM_BUFFER => s_buffers.GetValueOrDefault(s_boundUniformBuffer),
         _ => null,
     };
 

@@ -35,6 +35,16 @@ public sealed class Function
     public BlockStmt Body = null!;
 }
 
+/// <summary>uniform block 的 std140 布局：成员按扁平 uniform 下标记录，供 UBO 上传后回填。</summary>
+public sealed class UniformBlockDesc
+{
+    public string Name = "";
+    public int[] MemberUniformIndices = [];
+    public int[] MemberOffsets = [];
+    public int[] MemberSizes = [];
+    public int Size;
+}
+
 /// <summary>编译后的着色器可执行体。语句 / 表达式树直接解释执行，顶点逐点、片元逐像素。</summary>
 public sealed class CompiledShader
 {
@@ -45,6 +55,7 @@ public sealed class CompiledShader
     public string[] OutputNames = [];
     public VType[] UniformTypes = [];
     public string[] UniformNames = [];
+    public UniformBlockDesc[] UniformBlocks = [];
     /// <summary>顶点输入名 → 属性 location（仅顶点着色器有效）。</summary>
     public Dictionary<string, int> AttributeLocations = new();
     public BlockStmt Main = null!;

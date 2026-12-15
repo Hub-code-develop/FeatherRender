@@ -90,9 +90,9 @@ public static unsafe partial class GlAbi
     {
         GL_VENDOR => StaticString(name, "Hub-code-develop"),
         GL_RENDERER => StaticString(name, "FeatherRender Software Rasterizer"),
-        GL_VERSION => StaticString(name, "3.3.0 FeatherRender"),
-        GL_SHADING_LANGUAGE_VERSION => StaticString(name, "3.30 FeatherRender"),
-        GL_EXTENSIONS => StaticString(name, ""),
+        GL_VERSION => StaticString(name, "4.5.0 FeatherRender"),
+        GL_SHADING_LANGUAGE_VERSION => StaticString(name, "4.50 FeatherRender"),
+        GL_EXTENSIONS => StaticString(name, "GL_KHR_debug GL_ARB_debug_output GL_EXT_debug_label GL_EXT_debug_marker"),
         _ => null,
     };
 

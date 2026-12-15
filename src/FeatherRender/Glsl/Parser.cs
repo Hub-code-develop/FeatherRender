@@ -25,6 +25,7 @@ public sealed class Parser
     private readonly Dictionary<string, int> _outputs = new(); // 片元输出名 → 输出槽
     private readonly Dictionary<string, Dictionary<string, VarRef>> _blockInstances = new();
     private readonly Dictionary<string, int> _blockMembers = new();
+    private readonly List<UniformBlockDesc> _blockDescs = new();
     private int _blockSeq;
     private readonly Dictionary<string, List<Function>> _functions = new();
     private readonly List<Function> _allFunctions = new();
@@ -148,6 +149,10 @@ public sealed class Parser
                 {
                     string blockName = ExpectIdent();
                     Expect("{");
+                    var memberIndices = new List<int>();
+                    var memberOffsets = new List<int>();
+                    var memberSizes = new List<int>();
+                    int blockOffset = 0;
                     while (!IsPunct("}"))
                     {
                         if (Cur.Kind == TokenKind.End) throw new GlslException(Cur.Line, $"uniform 块 '{blockName}' 缺少 '}}'");
@@ -159,8 +164,22 @@ public sealed class Parser
                         Expect(";");
                         RegisterUniform(mname, mt);
                         _blockMembers[mname] = _blockSeq;
+                        var (align, size) = Std140Layout(mt);
+                        blockOffset = AlignUp(blockOffset, align);
+                        memberIndices.Add(_s.UniformNames.Length - 1);
+                        memberOffsets.Add(blockOffset);
+                        memberSizes.Add(size);
+                        blockOffset += size;
                     }
                     Expect("}");
+                    _blockDescs.Add(new UniformBlockDesc
+                    {
+                        Name = blockName,
+                        MemberUniformIndices = memberIndices.ToArray(),
+                        MemberOffsets = memberOffsets.ToArray(),
+                        MemberSizes = memberSizes.ToArray(),
+                        Size = AlignUp(blockOffset, 16),
+                    });
                     if (Cur.Kind == TokenKind.Ident)
                     {
                         // 命名实例（如 lightmapInfo.AmbientLightFactor）：记录字段映射，成员访问时解析
@@ -266,8 +285,24 @@ public sealed class Parser
         _s.GlobalArrayElementTypes = _globalArrayElemTypes.ToArray();
         _s.GlobalInits = _globalInits.ToArray();
         _s.Functions = _allFunctions.ToArray();
+        _s.UniformBlocks = _blockDescs.ToArray();
         return _s;
     }
+
+    /// <summary>std140 对齐：matC 按列存储、每列 16 字节；vec3 占 12 但对齐 16。</summary>
+    private static (int Align, int Size) Std140Layout(VType t) => t switch
+    {
+        VType.Float or VType.Int or VType.Bool or VType.Sampler2D => (4, 4),
+        VType.Vec2 or VType.IVec2 => (8, 8),
+        VType.Vec3 or VType.IVec3 => (16, 12),
+        VType.Vec4 or VType.IVec4 => (16, 16),
+        VType.Mat2 => (16, 32),
+        VType.Mat3 => (16, 48),
+        VType.Mat4 => (16, 64),
+        _ => (4, 4),
+    };
+
+    private static int AlignUp(int v, int a) => (v + a - 1) / a * a;
 
     private void RegisterUniform(string name, VType type)
     {
