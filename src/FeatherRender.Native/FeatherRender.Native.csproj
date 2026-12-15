@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <AssemblyName>GL</AssemblyName>
+    <RootNamespace>FeatherRender.Native</RootNamespace>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <PublishAot>true</PublishAot>
+    <NativeLib>Shared</NativeLib>
+    <StripSymbols>true</StripSymbols>
+    <NuGetAudit>false</NuGetAudit>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <IsPackable>false</IsPackable>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <!-- 产物：libGL.dylib（macOS）/ libGL.so（Linux），文件名伪装成 OpenGL 的系统库 -->
+    <NativeLibraryName>GL</NativeLibraryName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\FeatherRender\FeatherRender.csproj" />
+  </ItemGroup>
+
+  <!-- NativeAOT 以程序集名输出（GL.dylib / GL.so）；复制一份命名为系统库 libGL，方便冒充 OpenGL 被 dlopen / DYLD / LD_LIBRARY_PATH 找到 -->
+  <Target Name="EmitLibGL" AfterTargets="Publish">
+    <Copy SourceFiles="$(PublishDir)$(AssemblyName).dylib" DestinationFiles="$(PublishDir)libGL.dylib" Condition="Exists('$(PublishDir)$(AssemblyName).dylib')" />
+    <Copy SourceFiles="$(PublishDir)$(AssemblyName).so" DestinationFiles="$(PublishDir)libGL.so" Condition="Exists('$(PublishDir)$(AssemblyName).so')" />
+  </Target>
+
+</Project>

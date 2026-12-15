@@ -67,6 +67,25 @@ src/FeatherRender/
 
 整条管线零原生依赖：`GL.dll` 一个文件就能跑。目前是单线程、单上下文、无窗口的软件实现。
 
+## 冒充 OpenGL（libGL）
+
+FeatherRender 也能编译成一个**假的系统 OpenGL 库**，让现成的 GL 程序（包括原版 Minecraft）以为自己在调用 OpenGL：
+
+```bash
+dotnet publish src/FeatherRender.Native/FeatherRender.Native.csproj -c Release -r osx-arm64
+# → bin/Release/net10.0/osx-arm64/publish/libGL.dylib
+```
+
+- `tools/gl_abi/gen_gl_abi.py`：读官方 `gl.xml`，生成 **GL 3.3 core 全部 374 条命令**的 `[UnmanagedCallersOnly]` C ABI 导出
+  （`GlExports.g.cs`），并扫描 `GlAbi.cs` 里手写的适配器，其余命令自动生成 stub（`GlAbiStubs.g.cs`，调用会记录一次到 stderr）。
+  目前 102 条转发到已有的 FeatherRender 实现。
+- `fr_gl_initialize(width, height)` / `fr_gl_stub_report(buf, len)`：给宿主（将来的假 GLFW / 测试程序）用的非标准扩展入口。
+- `tests/McGlHarness/run.sh`：**纯 C 程序** `dlopen` 这个 `libGL.dylib`，只用标准 GL 入口（`glClear`、`glShaderSource`、
+  `glDrawArrays`、`glReadPixels`…）画一个三角形并校验像素，证明这层伪装对调用方透明。
+- `tools/mc_manifest.py`：Phase 0 扫描器——解析原版客户端 jar 的 class 常量池，统计 Minecraft 实际引用的 LWJGL GL 方法、
+  映射回 C 入口并对比当前覆盖度，再扫 `assets/minecraft/shaders` 的 GLSL 特性。结果见 `docs/mc-gl-coverage.md`
+  （1.21.8：113 个 GL 入口，已适配 64 / stub 25 / 缺失 24——缺口集中在 GL 4.5 DSA、debug 回调和 FBO blit 等）。
+
 ## 路线图
 
 - [ ] 真正的裁剪平面裁剪（现在 w ≤ 0 的三角形整片丢弃）
@@ -75,6 +94,7 @@ src/FeatherRender/
 - [ ] 纹理：线性过滤、mipmap；渲染：点/线图元、模板缓冲、MSAA
 - [ ] 窗口系统后端（把 `glReadPixels` 的结果贴到窗口 / Blazor Canvas）
 - [ ] 打包成 NuGet：`FeatherRender`
+- [ ] 冒充 OpenGL：GLSL 补全（函数/循环/数组/UBO/#moj_import/discard/MRT）→ 补全覆盖面 → 假 GLFW/呈现 → 启动原版 MC
 
 ## 与 Byta 的关系
 
