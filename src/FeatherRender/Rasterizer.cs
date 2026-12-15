@@ -42,12 +42,10 @@ internal static unsafe class Rasterizer
         if (s_clip.Length < count * 4) s_clip = new float[count * 4];
         if (s_vOut.Length < count * Math.Max(1, numOut)) s_vOut = new Value[count * Math.Max(1, numOut)];
 
-        s_vs.Locals = new Value[Math.Max(1, vs.LocalCount)];
         s_vs.Outputs = new Value[Math.Max(1, numOut)];
         s_vs.Uniforms = data.VertexUniformValues;
         s_vs.TextureUnits = GL.s_textureUnits;
 
-        s_fs.Locals = new Value[Math.Max(1, fs.LocalCount)];
         s_fs.Outputs = new Value[Math.Max(1, fs.OutputTypes.Length)];
         s_fs.Inputs = new Value[Math.Max(1, fs.InputTypes.Length)];
         s_fs.Uniforms = data.FragmentUniformValues;
@@ -73,12 +71,11 @@ internal static unsafe class Rasterizer
                 }
 
                 FetchAttributes(data, vao, vertexIndex, instance, s_vs);
-                s_vs.ClearLocals();
+                s_vs.PrepareInvocation(vs);
                 Array.Clear(s_vs.Outputs, 0, Math.Max(1, numOut));
                 s_vs.GlPosition = Value.Vec4(0f, 0f, 0f, 1f);
                 s_vs.VertexId = vertexId;
                 s_vs.InstanceId = instance;
-                s_vs.Returned = false;
 
                 vs.Main.Exec(s_vs);
 
@@ -314,13 +311,14 @@ internal static unsafe class Rasterizer
                     s_fs.Inputs[j] = r;
                 }
 
-                s_fs.ClearLocals();
+                s_fs.PrepareInvocation(fs);
                 Array.Clear(s_fs.Outputs, 0, s_fs.Outputs.Length);
                 s_fs.FragCoord = Value.Vec4(cx, cy, depth, denom);
-                s_fs.Returned = false;
                 fs.Main.Exec(s_fs);
 
-                if (fs.OutputTypes.Length > 0 && colorBuf is not null)
+                if (s_fs.Discarded) continue; // discard：不写颜色也不写深度
+
+                if (fs.OutputTypes.Length > 0 && fs.OutputTypes[0] != VType.Void && colorBuf is not null)
                 {
                     var oc = s_fs.Outputs[0];
                     Span<float> src = stackalloc float[4];

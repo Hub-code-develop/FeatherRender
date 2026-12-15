@@ -233,6 +233,18 @@ public static partial class GL
         {
             if (!Allocated || Width <= 0 || Height <= 0) return Value.Vec4(0f, 0f, 0f, 1f);
             int x = Wrap(u, Width, WrapS), y = Wrap(v, Height, WrapT);
+            return Texel(x, y);
+        }
+
+        /// <summary>texelFetch：按整数像素坐标取纹素，不做过滤与环绕（越界钳制）。</summary>
+        public Value Fetch(int x, int y)
+        {
+            if (!Allocated || Width <= 0 || Height <= 0) return Value.Vec4(0f, 0f, 0f, 1f);
+            return Texel(Math.Clamp(x, 0, Width - 1), Math.Clamp(y, 0, Height - 1));
+        }
+
+        private Value Texel(int x, int y)
+        {
             int idx = (y * Width + x) * 4;
             const float k = 1f / 255f;
             return Value.Vec4(Pixels[idx] * k, Pixels[idx + 1] * k, Pixels[idx + 2] * k, Pixels[idx + 3] * k);

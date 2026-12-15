@@ -5,6 +5,12 @@ namespace FeatherRender;
 
 public static unsafe partial class GL
 {
+    /// <summary>着色器 include 解析回调（#moj_import &lt;minecraft:fog.glsl&gt; / #include "x.glsl"）。返回 null 表示找不到。</summary>
+    public static Func<string, string?>? ShaderIncludeResolver;
+
+    /// <summary>编译着色器时预定义的宏（等价于在源码前加若干 #define）。</summary>
+    public static readonly Dictionary<string, string> ShaderDefines = new();
+
     // ---------------------------------------------------------------- 着色器对象
 
     public static uint glCreateShader(uint type)
@@ -30,7 +36,8 @@ public static unsafe partial class GL
         if (!s_shaders.TryGetValue(shader, out var s)) { SetError(GL_INVALID_OPERATION); return; }
         try
         {
-            s.Unit = Parser.Compile(s.Source, s.Type == GL_VERTEX_SHADER);
+            s.Unit = Parser.Compile(s.Source, s.Type == GL_VERTEX_SHADER, ShaderIncludeResolver,
+                ShaderDefines.Count == 0 ? null : ShaderDefines);
             s.Compiled = true;
             s.InfoLog = "";
         }

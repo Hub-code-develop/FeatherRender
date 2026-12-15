@@ -15,6 +15,13 @@ jobs:
           dotnet-version: '10.0.x'
       - name: 构建并运行测试
         run: dotnet run --project tests/FeatherRender.Tests/FeatherRender.Tests.csproj -c Release
+      - name: 用原版着色器自检 GLSL 前端（若仓库旁有客户端 jar）
+        run: |
+          if [ -f "$HOME/.minecraftx/versions/1.21.8/1.21.8.jar" ]; then
+            dotnet run --project tools/McGlslCheck/McGlslCheck.csproj -c Release -- "$HOME/.minecraftx/versions/1.21.8/1.21.8.jar"
+          else
+            echo "未找到原版客户端 jar，跳过（本地可运行 tools/McGlslCheck 验证）"
+          fi
       - name: 假 libGL ABI 测试（纯 C dlopen）
         run: tests/McGlHarness/run.sh
       - name: 打包 NuGet

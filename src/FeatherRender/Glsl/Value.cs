@@ -114,9 +114,11 @@ public unsafe struct Value
     public static VType MatOf(int n) => n switch { 2 => VType.Mat2, 3 => VType.Mat3, _ => VType.Mat4 };
 
     /// <summary>把任意数值转换到目标类型（同宽度逐分量；标量广播到向量；整数↔浮点互转）。</summary>
+    /// <summary>把任意数值转换到目标类型（同宽度逐分量；标量广播到向量；整数↔浮点互转）。</summary>
     public static Value Coerce(in Value src, VType target)
     {
         if (src.Type == target) return src;
+        if (target == VType.Sampler2D) return Sampler((int)src.F[0]);
         if (target == VType.Float || target == VType.Int)
             return target == VType.Float ? Float(src.F[0]) : Int((int)src.F[0]);
         if (target == VType.Bool)
@@ -186,16 +188,65 @@ public static unsafe partial class GlslOps
         {
             Broadcast(a, i, out float x);
             Broadcast(b, i, out float y);
+            if (isInt)
+            {
+                int xi = (int)x, yi = (int)y;
+                res.F[i] = op switch
+                {
+                    '+' => xi + yi,
+                    '-' => xi - yi,
+                    '*' => xi * yi,
+                    '/' => yi == 0 ? 0 : xi / yi,
+                    '%' => yi == 0 ? 0 : xi % yi,
+                    _ => 0,
+                };
+            }
+            else
+            {
+                res.F[i] = op switch
+                {
+                    '+' => x + y,
+                    '-' => x - y,
+                    '*' => x * y,
+                    '/' => y == 0f ? 0f : x / y,
+                    _ => 0f,
+                };
+            }
+        }
+        return res;
+    }
+
+    /// <summary>整型按位 / 移位运算。操作数须为整型标量或向量。</summary>
+    public static Value BitOp(in Value a, in Value b, string op)
+    {
+        int w = Math.Max(WidthOf(a.Type), WidthOf(b.Type));
+        bool isInt = IsIntType(a.Type) || IsIntType(b.Type);
+        var res = default(Value);
+        res.Type = Vector(w, isInt);
+        for (int i = 0; i < w; i++)
+        {
+            Broadcast(a, i, out float x);
+            Broadcast(b, i, out float y);
+            int xi = (int)x, yi = (int)y;
             res.F[i] = op switch
             {
-                '+' => x + y,
-                '-' => x - y,
-                '*' => x * y,
-                '/' => y == 0f ? 0f : x / y,
-                _ => 0f,
+                "&" => xi & yi,
+                "|" => xi | yi,
+                "^" => xi ^ yi,
+                "<<" => xi << yi,
+                ">>" => xi >> yi,
+                _ => 0,
             };
         }
         return res;
+    }
+
+    public static Value BitNot(in Value a)
+    {
+        var r = a;
+        int n = WidthOf(a.Type);
+        for (int i = 0; i < n; i++) r.F[i] = ~(int)r.F[i];
+        return r;
     }
 
     public static Value Negate(in Value a)
@@ -314,6 +365,13 @@ public static unsafe partial class GlslOps
         }
 
         bool toInt = target is VType.IVec2 or VType.IVec3 or VType.IVec4;
+        if (args.Length == 1 && WidthOf(args[0].Type) == 1 && !args[0].IsMatrix)
+        {
+            // vec3(0.5) 这样的单标量构造：广播到所有分量（GLSL 语义）
+            float x = args[0].F[0];
+            for (int i = 0; i < n; i++) r.F[i] = toInt ? (int)x : x;
+            return r;
+        }
         int pos = 0;
         foreach (var a in args)
         {

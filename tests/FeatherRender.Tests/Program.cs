@@ -60,6 +60,8 @@ internal static class Program
         TestInstancing();
         TestTextureSampling();
         TestBlend();
+        TestGlslTerrainStyle();
+        TestGlslControlFlowAndArrays();
 
         Console.WriteLine();
         Console.WriteLine(s_failed == 0 ? $"全部通过：{s_passed} 项" : $"通过 {s_passed} 项，失败 {s_failed} 项");
@@ -485,6 +487,269 @@ internal static class Program
         GL.glDeleteVertexArrays([vao]);
         GL.glDeleteBuffers([vbo]);
         GL.glDeleteProgram(prog);
+    }
+
+
+    // ---------------------------------------------------------------- 阶段 2：GLSL 前端（地形着色器风格）
+
+    private static void TestGlslTerrainStyle()
+    {
+        var includes = new Dictionary<string, string>
+        {
+            ["minecraft:fog.glsl"] = """
+                #version 150
+                layout(std140) uniform Fog {
+                    vec4 FogColor;
+                    float FogStart;
+                    float FogEnd;
+                };
+                float fog_value(float d, float s, float e) {
+                    if (d <= s) { return 0.0; } else if (d >= e) { return 1.0; }
+                    return (d - s) / (e - s);
+                }
+                vec4 apply_fog(vec4 c, float d, float s, float e, vec4 fc) {
+                    return vec4(mix(c.rgb, fc.rgb, fog_value(d, s, e) * fc.a), c.a);
+                }
+                """,
+            ["minecraft:dynamictransforms.glsl"] = """
+                #version 150
+                layout(std140) uniform DynamicTransforms {
+                    vec4 ColorModulator;
+                };
+                """,
+            ["minecraft:projection.glsl"] = """
+                #version 150
+                layout(std140) uniform Projection { mat4 ProjMat; } proj;
+                """,
+        };
+        var prevResolver = GL.ShaderIncludeResolver;
+        GL.ShaderIncludeResolver = target => includes.GetValueOrDefault(target);
+        GL.ShaderDefines.Clear();
+        GL.ShaderDefines["ALPHA_CUTOUT"] = "0.5";
+
+        const string vs = """
+            #version 150
+            #moj_import <minecraft:fog.glsl>
+            #moj_import <minecraft:dynamictransforms.glsl>
+            #moj_import <minecraft:projection.glsl>
+            in vec3 Position;
+            in vec4 Color;
+            in vec2 UV0;
+            out float vertexDistance;
+            out vec4 vertexColor;
+            out vec2 texCoord0;
+            float dist3(vec3 p) { return length(p); }
+            void main() {
+                gl_Position = proj.ProjMat * vec4(Position, 1.0);
+                vertexDistance = dist3(Position);
+                vertexColor = Color;
+                texCoord0 = UV0;
+            }
+            """;
+        const string fs = """
+            #version 150
+            #moj_import <minecraft:fog.glsl>
+            #moj_import <minecraft:dynamictransforms.glsl>
+            uniform sampler2D Sampler0;
+            in float vertexDistance;
+            in vec4 vertexColor;
+            in vec2 texCoord0;
+            out vec4 fragColor;
+            vec4 fetch_tex(sampler2D map, vec2 uv) { return texture(map, uv); }
+            void main() {
+                vec4 color = fetch_tex(Sampler0, texCoord0) * vertexColor * ColorModulator;
+            #ifdef ALPHA_CUTOUT
+                if (color.a < ALPHA_CUTOUT) { discard; }
+            #endif
+                fragColor = apply_fog(color, vertexDistance, FogStart, FogEnd, FogColor);
+            }
+            """;
+
+        // 2×2 纹理：左下红（不透明）、右下绿（alpha=0，会被 discard）、左上蓝、右上白
+        byte[] texels =
+        [
+            255, 0, 0, 255,    0, 255, 0, 0,
+            0, 0, 255, 255,    255, 255, 255, 255,
+        ];
+        uint tex = CreateTextureRgba(2, 2, texels);
+
+        float[] quad =
+        [
+            -1f, -1f, 0f,  1f, 1f, 1f, 1f,  0f, 0f,
+             1f, -1f, 0f,  1f, 1f, 1f, 1f,  1f, 0f,
+            -1f,  1f, 0f,  1f, 1f, 1f, 1f,  0f, 1f,
+             1f,  1f, 0f,  1f, 1f, 1f, 1f,  1f, 1f,
+        ];
+        uint vbo = CreateBuffer(GL.GL_ARRAY_BUFFER, MemoryMarshal.AsBytes(quad.AsSpan()), GL.GL_STATIC_DRAW);
+        uint[] vaoIds = new uint[1];
+        GL.glGenVertexArrays(1, vaoIds);
+        uint vao = vaoIds[0];
+        GL.glBindVertexArray(vao);
+        GL.glBindBuffer(GL.GL_ARRAY_BUFFER, vbo);
+        GL.glVertexAttribPointer(0, 3, GL.GL_FLOAT, false, 36, 0);
+        GL.glEnableVertexAttribArray(0);
+        GL.glVertexAttribPointer(1, 4, GL.GL_FLOAT, false, 36, 12);
+        GL.glEnableVertexAttribArray(1);
+        GL.glVertexAttribPointer(2, 2, GL.GL_FLOAT, false, 36, 28);
+        GL.glEnableVertexAttribArray(2);
+
+        uint target = CreateFbo(CreateTextureRgba(8, 8, []), depth: false, out _);
+        GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, target);
+        GL.glViewport(0, 0, 8, 8);
+        GL.glDisable(GL.GL_DEPTH_TEST);
+        GL.glClearColor(0f, 0f, 1f, 1f);
+        GL.glClear(GL.GL_COLOR_BUFFER_BIT);
+
+        uint prog = BuildProgram(vs, fs);
+        GL.glUseProgram(prog);
+        GL.glActiveTexture(GL.GL_TEXTURE0);
+        GL.glBindTexture(GL.GL_TEXTURE_2D, tex);
+        GL.glUniform1i(GL.glGetUniformLocation(prog, "Sampler0"), 0);
+        GL.glUniform4f(GL.glGetUniformLocation(prog, "ColorModulator"), 1f, 1f, 1f, 1f);
+        GL.glUniform4f(GL.glGetUniformLocation(prog, "FogColor"), 0f, 0f, 0f, 0f);
+        GL.glUniform1f(GL.glGetUniformLocation(prog, "FogStart"), 100f);
+        GL.glUniform1f(GL.glGetUniformLocation(prog, "FogEnd"), 200f);
+        GL.glUniformMatrix4fv(GL.glGetUniformLocation(prog, "ProjMat"), 1, false,
+            [1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f]);
+        GL.glDrawArrays(GL.GL_TRIANGLE_STRIP, 0, 4);
+
+        byte[] px = GL.glReadPixels(0, 0, 8, 8);
+        byte[] At(int x, int y) { int i = (y * 8 + x) * 4; return [px[i], px[i + 1], px[i + 2], px[i + 3]]; }
+        var left = At(1, 1);
+        var cut = At(6, 1);
+        var top = At(1, 6);
+        Check($"{$"地形风格 shader（#moj_import + UBO + 函数 + 命名块实例）：左下是红色纹理（{left[0]},{left[1]},{left[2]}）"}",
+            left[0] > 200 && left[1] < 60 && left[2] < 60);
+        Check("ALPHA_CUTOUT + discard：alpha=0 的绿色像素被丢弃，露出蓝色清屏", cut[2] > 200 && cut[1] < 60 && cut[0] < 60);
+        Check("纹理左上蓝色正确", top[2] > 200 && top[0] < 60 && top[1] < 60);
+
+        // 再编译一次不带 ALPHA_CUTOUT 的片元着色器：绿色像素（alpha=0）应写进颜色缓冲（RGB 纯绿）
+        GL.ShaderDefines.Clear();
+        uint prog2 = BuildProgram(vs, fs);
+        GL.glUseProgram(prog2);
+        GL.glActiveTexture(GL.GL_TEXTURE0);
+        GL.glBindTexture(GL.GL_TEXTURE_2D, tex);
+        GL.glUniform1i(GL.glGetUniformLocation(prog2, "Sampler0"), 0);
+        GL.glUniform4f(GL.glGetUniformLocation(prog2, "ColorModulator"), 1f, 1f, 1f, 1f);
+        GL.glUniform4f(GL.glGetUniformLocation(prog2, "FogColor"), 0f, 0f, 0f, 0f);
+        GL.glUniform1f(GL.glGetUniformLocation(prog2, "FogStart"), 100f);
+        GL.glUniform1f(GL.glGetUniformLocation(prog2, "FogEnd"), 200f);
+        GL.glUniformMatrix4fv(GL.glGetUniformLocation(prog2, "ProjMat"), 1, false,
+            [1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f]);
+        GL.glClear(GL.GL_COLOR_BUFFER_BIT);
+        GL.glDrawArrays(GL.GL_TRIANGLE_STRIP, 0, 4);
+        byte[] px2 = GL.glReadPixels(0, 0, 8, 8);
+        int ci = (1 * 8 + 6) * 4;
+        Check($"去掉 ALPHA_CUTOUT 后同一像素不再是蓝色而是绿色（{px2[ci]},{px2[ci + 1]},{px2[ci + 2]}）",
+            px2[ci + 1] > 200 && px2[ci + 2] < 60);
+
+        GL.glBindVertexArray(0);
+        GL.glUseProgram(0);
+        GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, 0);
+        DeleteFbo(target, 0, 0);
+        GL.glDeleteTextures([tex]);
+        GL.glDeleteVertexArrays(vaoIds);
+        GL.glDeleteBuffers([vbo]);
+        GL.glDeleteProgram(prog);
+        GL.glDeleteProgram(prog2);
+        GL.ShaderIncludeResolver = prevResolver;
+        GL.ShaderDefines.Clear();
+    }
+
+    private static void TestGlslControlFlowAndArrays()
+    {
+        const string vs = """
+            #version 330 core
+            layout(location = 0) in vec2 aPos;
+            void main() { gl_Position = vec4(aPos, 0.0, 1.0); }
+            """;
+        // 循环 + 常量数组 + while/++ + 三目 + 全局数组变量 + 函数调用（每次调用都要重置全局变量）
+        const string fs = """
+            #version 330 core
+            out vec4 fragColor;
+            const vec3[] COLORS = vec3[](
+                vec3(1.0, 0.0, 0.0),
+                vec3(0.0, 1.0, 0.0),
+                vec3(0.0, 0.0, 1.0)
+            );
+            float g_layers[2];
+            void bump(float by) { g_layers[0] = g_layers[0] + by; }
+            void main() {
+                vec3 acc = vec3(0.0);
+                for (int i = 0; i < 3; i++) { acc += COLORS[i]; }
+                int n = 0;
+                while (n < 2) { n++; }
+                float side = gl_FragCoord.x > 4.0 ? 0.5 : 0.0;
+                bump(0.25);
+                bump(0.25);
+                g_layers[1] = n / 2.0;
+                bool ok = (n & 1) == 0 && (1 << 2) == 4;
+                float gate = ok ? 1.0 : 0.0;
+                fragColor = vec4(acc / 3.0 + vec3(side), 1.0) * gate + vec4(g_layers[0] * 0.0, 0.0, 0.0, 0.0);
+            }
+            """;
+        // 用一个 4×4 的 FBO 画满屏三角形
+        float[] quad = [-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f];
+        uint vbo = CreateBuffer(GL.GL_ARRAY_BUFFER, MemoryMarshal.AsBytes(quad.AsSpan()), GL.GL_STATIC_DRAW);
+        uint[] vaoIds = new uint[1];
+        GL.glGenVertexArrays(1, vaoIds);
+        uint vao = vaoIds[0];
+        GL.glBindVertexArray(vao);
+        GL.glBindBuffer(GL.GL_ARRAY_BUFFER, vbo);
+        GL.glVertexAttribPointer(0, 2, GL.GL_FLOAT, false, 8, 0);
+        GL.glEnableVertexAttribArray(0);
+
+        uint target = CreateFbo(CreateTextureRgba(8, 8, []), depth: false, out _);
+        GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, target);
+        GL.glViewport(0, 0, 8, 8);
+        GL.glDisable(GL.GL_DEPTH_TEST);
+        GL.glClearColor(0f, 0f, 0f, 1f);
+        GL.glClear(GL.GL_COLOR_BUFFER_BIT);
+
+        uint prog = BuildProgram(vs, fs);
+        GL.glUseProgram(prog);
+        GL.glDrawArrays(GL.GL_TRIANGLE_STRIP, 0, 4);
+
+        byte[] px = GL.glReadPixels(0, 0, 8, 8);
+        byte[] At(int x, int y) { int i = (y * 8 + x) * 4; return [px[i], px[i + 1], px[i + 2], px[i + 3]]; }
+        var l = At(1, 1);
+        var r = At(6, 1);
+        Check($"for + 常量数组：左半 acc/3 ≈ (85,85,85)（实际 {l[0]},{l[1]},{l[2]}）",
+            Math.Abs(l[0] - 85) <= 3 && Math.Abs(l[1] - 85) <= 3 && Math.Abs(l[2] - 85) <= 3);
+        Check($"三目运算 + 位运算 + 三目门控：右半 ≈ (212,212,212)（实际 {r[0]},{r[1]},{r[2]}）",
+            Math.Abs(r[0] - 212) <= 3 && Math.Abs(r[1] - 212) <= 3 && Math.Abs(r[2] - 212) <= 3);
+
+        // 全局变量 / 全局数组：验证每次片元调用都会重置，且函数内写全局变量生效
+        const string fs2 = """
+            #version 330 core
+            out vec4 fragColor;
+            float g_layers[2];
+            void bump() {
+                g_layers[0] = g_layers[0] + 0.25;
+                g_layers[1] = 1.0;
+            }
+            void main() {
+                bump();
+                bump();
+                fragColor = vec4(g_layers[0], g_layers[1], 0.0, 1.0);
+            }
+            """;
+        uint prog2 = BuildProgram(vs, fs2);
+        GL.glUseProgram(prog2);
+        GL.glDrawArrays(GL.GL_TRIANGLE_STRIP, 0, 4);
+        byte[] px2 = GL.glReadPixels(0, 0, 8, 8);
+        int i0 = (2 * 8 + 2) * 4, i1 = (6 * 8 + 6) * 4;
+        Check($"全局数组变量 + 函数写全局 + 每次调用重置（{px2[i0]},{px2[i0 + 2]}）",
+            Math.Abs(px2[i0] - 128) <= 2 && px2[i0 + 2] == 0 && Math.Abs(px2[i1] - 128) <= 2);
+
+        GL.glBindVertexArray(0);
+        GL.glUseProgram(0);
+        GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, 0);
+        DeleteFbo(target, 0, 0);
+        GL.glDeleteVertexArrays(vaoIds);
+        GL.glDeleteBuffers([vbo]);
+        GL.glDeleteProgram(prog);
+        GL.glDeleteProgram(prog2);
     }
 
     // ---------------------------------------------------------------- 工具
