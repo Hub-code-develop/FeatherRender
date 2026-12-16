@@ -1,5 +1,6 @@
 bin/
 obj/
 artifacts/
+tools/hijack/build/
 .DS_Store
 *.user

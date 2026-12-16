@@ -71,30 +71,44 @@ public static unsafe partial class GlAbi
         for (int i = 0; i < n; i++) data[i] = tmp[i];
     }
 
-    private static readonly Dictionary<uint, nint> s_stringCache = new();
+    private static readonly Dictionary<(uint Name, uint Sub, int Gen), nint> s_stringCache = new();
 
-    private static byte* StaticString(uint name, string value)
+    /// <summary>按 (名字, 扩展序号, 档案代号) 缓存 UTF-8 字符串；档案切换后旧指针保持有效、新指针指向新身份。</summary>
+    private static byte* PersonaString(uint name, uint sub, string value)
     {
+        var key = (name, sub, GL.PersonaGeneration);
         lock (s_stringCache)
         {
-            if (!s_stringCache.TryGetValue(name, out nint p))
+            if (!s_stringCache.TryGetValue(key, out nint p))
             {
                 p = Marshal.StringToHGlobalAnsi(value);
-                s_stringCache[name] = p;
+                s_stringCache[key] = p;
             }
             return (byte*)p;
         }
     }
 
-    public static byte* glGetString(uint name) => name switch
+    public static byte* glGetString(uint name)
     {
-        GL_VENDOR => StaticString(name, "Hub-code-develop"),
-        GL_RENDERER => StaticString(name, "FeatherRender Software Rasterizer"),
-        GL_VERSION => StaticString(name, "4.5.0 FeatherRender"),
-        GL_SHADING_LANGUAGE_VERSION => StaticString(name, "4.50 FeatherRender"),
-        GL_EXTENSIONS => StaticString(name, "GL_KHR_debug GL_ARB_debug_output GL_EXT_debug_label GL_EXT_debug_marker"),
-        _ => null,
-    };
+        RendererProfile p = GL.Persona;
+        return name switch
+        {
+            GL_VENDOR => PersonaString(name, 0, p.Vendor),
+            GL_RENDERER => PersonaString(name, 0, p.Renderer),
+            GL_VERSION => PersonaString(name, 0, p.Version),
+            GL_SHADING_LANGUAGE_VERSION => PersonaString(name, 0, p.ShadingLanguageVersion),
+            GL_EXTENSIONS => PersonaString(name, 0, string.Join(' ', p.Extensions)),
+            _ => null,
+        };
+    }
+
+    public static byte* glGetStringi(uint name, uint index)
+    {
+        if (name != GL_EXTENSIONS) return null;
+        string[] exts = GL.Persona.Extensions;
+        if (index >= exts.Length) return null;
+        return PersonaString(name, index + 1, exts[index]);
+    }
 
     // ------------------------------------------------------------ Buffer
 

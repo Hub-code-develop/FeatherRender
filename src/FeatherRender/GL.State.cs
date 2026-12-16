@@ -593,8 +593,10 @@ public static partial class GL
             case GL_MAX_TEXTURE_SIZE: return 16384;
             case GL_MAX_VERTEX_ATTRIBS: return MaxAttribs;
             case GL_MAX_TEXTURE_IMAGE_UNITS: return MaxTextureUnits;
-            case GL_MAJOR_VERSION: return 4;
-            case GL_MINOR_VERSION: return 5;
+            case GL_MAJOR_VERSION: return Persona.Major;
+            case GL_MINOR_VERSION: return Persona.Minor;
+            case GL_NUM_EXTENSIONS: return Persona.Extensions.Length;
+            case GL_CONTEXT_PROFILE_MASK: return (int)(Persona.CoreProfile ? GL_CONTEXT_CORE_PROFILE_BIT : GL_CONTEXT_COMPATIBILITY_PROFILE_BIT);
             case GL_DEPTH_CLEAR_VALUE: return (int)s_clearDepth;
             default: SetError(GL_INVALID_ENUM); return 0;
         }

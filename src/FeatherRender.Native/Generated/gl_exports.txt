@@ -256,7 +256,7 @@ glClearBufferiv	stub	GL_VERSION_3_0
 glClearBufferuiv	stub	GL_VERSION_3_0
 glClearBufferfv	stub	GL_VERSION_3_0
 glClearBufferfi	stub	GL_VERSION_3_0
-glGetStringi	stub	GL_VERSION_3_0
+glGetStringi	impl	GL_VERSION_3_0
 glIsRenderbuffer	stub	GL_VERSION_3_0
 glBindRenderbuffer	impl	GL_VERSION_3_0
 glDeleteRenderbuffers	impl	GL_VERSION_3_0

@@ -19,13 +19,13 @@
 | 光栅化：透视校正插值、深度测试、alpha 混合、最近邻采样 | 已实现 |
 | 近平面裁剪、模板缓冲、MSAA、点/线图元、纹理过滤、GLSL 结构体 / `switch` / 带参宏 / uniform 数组、`flat` 插值限定符 | 尚未实现（会明确报错或按平滑插值处理） |
 
-测试套件 **36 项全过**，覆盖清屏、缓冲往返、着色器报错日志、uniform 读回、FBO 完整性、VAO 索引状态、三角形绘制、深度测试、实例化、varying 插值 + 纹理采样、alpha 混合，以及地形风格着色器（`#moj_import` + UBO + 自定义函数 + 命名块实例 + `ALPHA_CUTOUT`+`discard`）、循环 / 常量数组 / 全局数组 / 三目与位运算：
+测试套件 **62 项全过**，覆盖清屏、缓冲往返、着色器报错日志、uniform 读回、FBO 完整性、VAO 索引状态、三角形绘制、深度测试、实例化、varying 插值 + 纹理采样、alpha 混合，地形风格着色器（`#moj_import` + UBO + 自定义函数 + 命名块实例 + `ALPHA_CUTOUT`+`discard`）、循环 / 常量数组 / 全局数组 / 三目与位运算，以及 GL 4.5 的 DSA / PBO / UBO 回填 / KHR_debug 与**渲染器伪装档案**（`GL.Disguise` / 清单解析 / 恢复默认）：
 
 ```bash
 dotnet run --project tests/FeatherRender.Tests -c Release
 # 运行时     ：.NET 10.0.11
 # 进程原生库 ：未加载任何非系统原生库
-# 全部通过：36 项
+# 全部通过：62 项
 ```
 
 ## 写起来是这样
@@ -80,7 +80,7 @@ dotnet publish src/FeatherRender.Native/FeatherRender.Native.csproj -c Release -
 - `tools/gl_abi/gen_gl_abi.py`：读官方 `gl.xml`，生成 **GL 4.5 core + KHR_debug（含 ARB/EXT 调试别名）全部 715 条命令**的
   `[UnmanagedCallersOnly]` C ABI 导出（`GlExports.g.cs`），并扫描 `GlAbi.cs` / `GlAbi.Modern.cs` 里手写的适配器，
   其余命令自动生成 stub（`GlAbiStubs.g.cs`，调用会记录一次到 stderr）。目前 192 条转发到已有的 FeatherRender 实现。
-- `fr_gl_initialize(width, height)` / `fr_gl_stub_report(buf, len)`：给宿主（将来的假 GLFW / 测试程序）用的非标准扩展入口。
+- `fr_gl_initialize(width, height)` / `fr_gl_disguise(target)` / `fr_gl_persona()` / `fr_gl_stub_report(buf, len)`：给宿主（将来的假 GLFW / 测试程序 / 其他语言的调用者）用的非标准扩展入口。
 - `tests/McGlHarness/run.sh`：**纯 C 程序** `dlopen` 这个 `libGL.dylib`，只用标准 GL 入口（`glClear`、`glShaderSource`、
   `glDrawArrays`、`glReadPixels`…）画一个三角形并校验像素，再从 C 侧验证 `GL_KHR_debug` 回调与 DSA 命名缓冲，证明这层伪装对调用方透明。
 - `tools/mc_manifest.py`：扫描器——解析原版客户端 jar 的 class 常量池，统计 Minecraft 实际引用的 LWJGL GL 方法、
@@ -101,6 +101,74 @@ dotnet run --project tools/McGlslCheck -c Release -- ~/.minecraftx/versions/1.21
 运行时侧对应两个新钩子：`GL.ShaderIncludeResolver`（把 `<minecraft:fog.glsl>` 解析成源码）与 `GL.ShaderDefines`
 （等价于在源码前加 `#define`，例如 MC 的 `ALPHA_CUTOUT`、`PORTAL_LAYERS`）。
 
+## 不是 MC 专用：伪装档案 + 多语言接入 + 字节码劫持
+
+那层假 `libGL` 是标准 C ABI，**任何能调 C 的语言**（C/C++、Python ctypes、Rust dlopen、Java FFM、Node ffi…）都能把它当系统 OpenGL 用。
+FR 本身只做两件事：「冒充谁」和「怎么被塞进目标程序」。
+
+### 1. 伪装成目标渲染器（显式声明）
+
+开发者写一行代码，指定目标渲染器的名字或一份身份清单：
+
+```csharp
+using FeatherRender;
+GL.Disguise("opengl-4.6");                    // 预设：featherrender / opengl-3.3 / opengl-4.5 / opengl-4.6（可加 -core / -compat）
+GL.Disguise("""
+    vendor = Acme Graphics                    # 只写想改的键，其余沿用当前档案
+    renderer = Acme SoftGPU 9000
+    version = 4.6.0 Acme
+    major = 4; minor = 6
+    extension = GL_ACME_soft_raster
+    """);
+GL.Undisguise();                              // 撤销，恢复如实自报
+```
+
+其他语言走同一个 C 入口（或干脆不调用，改用环境变量 `FR_RENDERER`）：
+
+```c
+int fr_gl_disguise(const char *target);       // 预设名 / key=value 清单 / "@文件路径"；0 成功，-1 失败
+const char *fr_gl_disguise_error(void);       // 上次失败原因
+const char *fr_gl_persona(void);              // 当前档案摘要
+```
+
+档案一生效，`glGetString(GL_VENDOR/RENDERER/VERSION/SHADING_LANGUAGE_VERSION/EXTENSIONS)`、`glGetStringi(GL_EXTENSIONS, i)`、
+`glGetIntegerv(GL_MAJOR_VERSION/MINOR_VERSION/NUM_EXTENSIONS/CONTEXT_PROFILE_MASK)` 全部按新身份回答；
+未知预设、不支持的 API（目前只有 `opengl`）、未知键、清单文件不存在都会被拒绝且不改动当前档案。
+
+### 2. 多语言调用者（`samples/polyglot`）
+
+同一个三角形，三种语言各自只通过标准 GL 入口加载 `libGL` 并校验像素 + 伪装档案：
+
+```bash
+bash samples/polyglot/run.sh
+# =============== Python (ctypes) ===============     [通过] Python ctypes 调用者拿到了 FeatherRender 渲染的像素 … 0 项失败
+# =============== Rust (dlopen FFI，零 crate) ====     [通过] Rust dlopen 调用者拿到了 FeatherRender 渲染的像素 … 0 项失败
+# =============== Java (JDK 21 FFM) ============     [通过] Java (FFM) 调用者拿到了 FeatherRender 渲染的像素 … 0 项失败
+# 多语言调用者：Python Rust Java；失败=0
+```
+
+### 3. 劫持程序渲染逻辑（运行时改字节码，`tools/hijack`）
+
+面向已经写死 LWJGL 调用的 JVM 程序（MC 或任何用 LWJGL 的游戏），**不改源码、不重编译、不换 jar**：
+
+- `tools/hijack/gen_hijack_bridge.py`：从 `gl.xml` 生成 `GLBridge.java`（715 条 `native` 方法，C ABI 风格签名）+ `fr_bridge_jni.c`
+  （每条命令一个 JNI 导出，懒 `dlsym` 后转发到 `libGL`）。
+- `agent/`：`-javaagent` 入口。`ClassRewriter` 只动常量池——把 `org/lwjgl/opengl/GL*` 上**桥里有同名同签名**的方法引用
+  改指向 `GLBridge`；其余引用（未知签名、没实现的命令）原样保留，保持 **fail-open**（继续走原渲染库，不会把宿主带崩）。
+- `demo/`：`org.lwjgl.opengl.GL11C/15C/20C/30C` 四个“只有 native 声明的替身” + 一个只 import 它们的 `Victim`。
+
+```bash
+bash tools/hijack/run.sh
+# [通过] 未挂 agent 时 Victim 失败（UnsatisfiedLinkError: 'void org.lwjgl.opengl.GL11C.glViewport(int, int, int, int)'）
+# [fr-hijack] 已挂载：运行时把 org.lwjgl.opengl.GL* 的调用重定向到 FeatherRender（不改源码、不改 jar、不需要真实 LWJGL）
+# [fr-hijack] 重写 Victim：27 处调用 [GL11C, GL15C, GL20C, GL30C] → featherrender.hijack.GLBridge
+# [通过] 被劫持的 Java 程序（未重编译、无真实 LWJGL）画出了 FeatherRender 的像素
+# [通过] 被劫持的 Java 程序里 fr_gl_disguise("opengl-4.6") 同样生效（minor 5 → 6）
+```
+
+限制：替身签名按 JNI 桥的 C 风格写（`GLboolean→byte`、指针→`long`）；真实 LWJGL 的 `CharSequence…` / `FloatBuffer` 重载
+需要在重写器里加一张签名映射表（签名对不上的调用现在会原样保留，不会误伤）。.NET IL 等其他字节码平台的改写同理可加。
+
 ## 路线图
 
 - [ ] 真正的裁剪平面裁剪（现在 w ≤ 0 的三角形整片丢弃）
@@ -111,6 +179,8 @@ dotnet run --project tools/McGlslCheck -c Release -- ~/.minecraftx/versions/1.21
 - [ ] 窗口系统后端（把 `glReadPixels` 的结果贴到窗口 / Blazor Canvas）
 - [ ] 打包成 NuGet：`FeatherRender`
 - [x] 冒充 OpenGL：GLSL 已能编译全部原版着色器；导出面已扩到 GL 4.5 core + KHR_debug（DSA / UBO std140 回填 / sync / PBO / debug 回调），MC 的 113 个 GL 入口全部适配
+- [x] 不止 MC：渲染器伪装档案（`GL.Disguise` / `fr_gl_disguise` / `FR_RENDERER`）+ 多语言调用者（Python / Rust / Java）+ JVM 字节码劫持（`-javaagent`）
+- [ ] 劫持补齐：LWJGL 真实签名映射表（`CharSequence…` / `FloatBuffer` 重载）、.NET IL 改写
 - [ ] 冒充 OpenGL 下一步：假 GLFW（窗口 / 输入 / 上下文）与画面呈现 → 启动原版 MC
 
 ## 与 Byta 的关系

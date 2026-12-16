@@ -165,6 +165,60 @@ int main(int argc, char **argv) {
 
     if (!ext_ok || !debug_ok || !dsa_ok) pass = 0;
 
+    /* ---- 渲染器伪装档案：任意语言都能通过 fr_gl_disguise 声明“我要伪装成谁” ---- */
+    int (*fr_disguise)(const char *) = sym("fr_gl_disguise");
+    const char *(*fr_persona)(void) = sym("fr_gl_persona");
+    const char *(*fr_disguise_error)(void) = sym("fr_gl_disguise_error");
+    const char *(*glGetStringi)(GLenum, unsigned int) = sym("glGetStringi");
+    void (*glGetIntegerv)(GLenum, GLint *) = sym("glGetIntegerv");
+    printf("默认伪装档案: %s\n", fr_persona());
+
+    int rc = fr_disguise("opengl-4.6");
+    GLint maj = 0, mnr = 0, nexts = 0, mask = 0;
+    glGetIntegerv(0x821B, &maj); glGetIntegerv(0x821C, &mnr);
+    glGetIntegerv(0x821D, &nexts); glGetIntegerv(0x9126, &mask);
+    const char *ver46 = glGetString(GL_VERSION);
+    const char *ext0 = glGetStringi(GL_EXTENSIONS, 0);
+    printf("伪装后档案  : %s\n", fr_persona());
+    printf("GL_VERSION  : %s / %d.%d (profile mask=%d, 扩展 %d 个, [0]=%s)\n",
+           ver46, maj, mnr, mask, nexts, ext0 ? ext0 : "(null)");
+    int preset_ok = rc == 0 && strstr(ver46, "4.6.0") != NULL && maj == 4 && mnr == 6 &&
+                    mask == 1 && nexts == 4 && ext0 && strcmp(ext0, "GL_KHR_debug") == 0;
+    printf("%s\n", preset_ok ? "[通过] fr_gl_disguise(\"opengl-4.6\")：版本/扩展/glGetStringi 全部随档案切换"
+                             : "[失败] 预设伪装未生效");
+
+    /* 自定义身份清单：换厂商 / 渲染器名 / 版本 / 追加扩展（这里用虚构厂商，不冒充真实品牌） */
+    const char *manifest =
+        "vendor = Acme Graphics\n"
+        "renderer = Acme SoftGPU 9000\n"
+        "version = 4.6.0 Acme\n"
+        "major = 4\n"
+        "minor = 6\n"
+        "glsl = 4.60 Acme\n"
+        "extension = GL_ACME_soft_raster\n";
+    rc = fr_disguise(manifest);
+    const char *acme_r = glGetString(GL_RENDERER), *acme_v = glGetString(GL_VENDOR);
+    GLint nexts2 = 0; glGetIntegerv(0x821D, &nexts2);
+    printf("自定义清单  : vendor=%s | renderer=%s | 扩展 %d 个\n", acme_v, acme_r, nexts2);
+    int manifest_ok = rc == 0 && strcmp(acme_v, "Acme Graphics") == 0 &&
+                      strcmp(acme_r, "Acme SoftGPU 9000") == 0 && nexts2 == 5;
+    printf("%s\n", manifest_ok ? "[通过] 清单伪装生效：vendor/renderer/扩展 均被替换"
+                               : "[失败] 清单伪装未生效");
+
+    int bad_ok = fr_disguise("opengl-4.7") != 0 && strlen(fr_disguise_error()) > 0;
+    printf("%s\n", bad_ok ? "[通过] 未知目标被拒绝且原因可取（fr_gl_disguise_error）"
+                          : "[失败] 未知目标没有被拒绝");
+
+    rc = fr_disguise("featherrender");
+    const char *back = glGetString(GL_VERSION);
+    GLint maj2 = 0, mnr2 = 0;
+    glGetIntegerv(0x821B, &maj2); glGetIntegerv(0x821C, &mnr2);
+    int reset_ok = rc == 0 && strstr(back, "4.5.0") != NULL && maj2 == 4 && mnr2 == 5;
+    printf("%s\n", reset_ok ? "[通过] fr_gl_disguise(\"featherrender\") 恢复如实自报 4.5.0"
+                            : "[失败] 恢复默认伪装失败");
+
+    if (!preset_ok || !manifest_ok || !bad_ok || !reset_ok) pass = 0;
+
     FILE *out = fopen(argv[2], "wb");
     fprintf(out, "P6\n%d %d\n255\n", W, H);
     for (int y = H - 1; y >= 0; y--)

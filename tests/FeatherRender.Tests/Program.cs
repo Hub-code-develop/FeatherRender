@@ -67,6 +67,7 @@ internal static class Program
         TestUboFeedsUniform();
         TestVertexAttribBinding();
         TestDebugCallback();
+        TestPersonaDisguise();
 
         Console.WriteLine();
         Console.WriteLine(s_failed == 0 ? $"全部通过：{s_passed} 项" : $"通过 {s_passed} 项，失败 {s_failed} 项");
@@ -1064,6 +1065,59 @@ internal static class Program
     {
         s_debugHits++;
         s_debugLast = Marshal.PtrToStringUTF8(message) ?? "";
+    }
+
+    private static void TestPersonaDisguise()
+    {
+        GL.Undisguise();
+        Check("默认伪装档案如实自报：4.5.0 FeatherRender / Hub-code-develop",
+            GL.glGetIntegerv(GL.GL_MAJOR_VERSION) == 4 && GL.glGetIntegerv(GL.GL_MINOR_VERSION) == 5 &&
+            GL.Persona.Version == "4.5.0 FeatherRender" && GL.Persona.Vendor == "Hub-code-develop");
+        Check("默认档案：扩展 4 个、profile mask 为 core",
+            GL.glGetIntegerv(GL.GL_NUM_EXTENSIONS) == 4 &&
+            GL.glGetIntegerv(GL.GL_CONTEXT_PROFILE_MASK) == (int)GL.GL_CONTEXT_CORE_PROFILE_BIT);
+
+        int gen = GL.PersonaGeneration;
+        GL.Disguise("opengl-4.6");
+        Check("Disguise(\"opengl-4.6\")：版本 / GLSL / major / minor 一起切换，档案代号 +1",
+            GL.PersonaGeneration == gen + 1 && GL.Persona.Version == "4.6.0 FeatherRender" &&
+            GL.Persona.ShadingLanguageVersion == "4.60 FeatherRender" &&
+            GL.glGetIntegerv(GL.GL_MAJOR_VERSION) == 4 && GL.glGetIntegerv(GL.GL_MINOR_VERSION) == 6);
+
+        GL.Disguise("opengl-3.3-compat");
+        Check("Disguise(\"opengl-3.3-compat\")：3.3 + compatibility profile mask",
+            GL.Persona.Version == "3.3.0 FeatherRender" && !GL.Persona.CoreProfile &&
+            GL.glGetIntegerv(GL.GL_MINOR_VERSION) == 3 &&
+            GL.glGetIntegerv(GL.GL_CONTEXT_PROFILE_MASK) == (int)GL.GL_CONTEXT_COMPATIBILITY_PROFILE_BIT);
+
+        GL.Disguise("""
+            profile = core
+            vendor = Acme Graphics
+            renderer = Acme SoftGPU 9000
+            version = 4.6.0 Acme
+            major = 4; minor = 6
+            extension = GL_ACME_soft_raster
+            """);
+        Check("清单伪装：vendor / renderer / version 被替换，扩展在原 4 条后追加 1 条",
+            GL.Persona.Vendor == "Acme Graphics" && GL.Persona.Renderer == "Acme SoftGPU 9000" &&
+            GL.Persona.Version == "4.6.0 Acme" && GL.Persona.ShadingLanguageVersion == "4.60 FeatherRender" &&
+            GL.Persona.CoreProfile && GL.glGetIntegerv(GL.GL_NUM_EXTENSIONS) == 5 &&
+            GL.Persona.Extensions[^1] == "GL_ACME_soft_raster");
+
+        bool threw = false;
+        try { GL.Disguise("opengl-4.7"); } catch (FormatException) { threw = true; }
+        Check("未知预设抛 FormatException，档案保持不变", threw && GL.Persona.Renderer == "Acme SoftGPU 9000");
+
+        bool apiRejected = !GL.TryDisguise("api = vulkan\nmajor = 1; minor = 3", out string apiError) && apiError.Contains("不支持的渲染 API");
+        Check("不支持的渲染 API（vulkan）被拒绝并给出原因", apiRejected);
+
+        bool fileRejected = !GL.TryDisguise("@/no/such/manifest.txt", out string fileError) && fileError.Contains("不存在");
+        Check("不存在的 @清单文件 被拒绝", fileRejected);
+
+        GL.Undisguise();
+        Check("Undisguise() 恢复默认 FeatherRender 档案",
+            GL.Persona.Version == "4.5.0 FeatherRender" && GL.Persona.Vendor == "Hub-code-develop" &&
+            GL.glGetIntegerv(GL.GL_MINOR_VERSION) == 5 && GL.glGetIntegerv(GL.GL_NUM_EXTENSIONS) == 4);
     }
 
     private static void Check(string name, bool condition)

@@ -162,7 +162,6 @@ public static unsafe partial class GlAbi
     public static void glClearBufferuiv(uint buffer, int drawbuffer, uint* value) { StubStats.Record("glClearBufferuiv"); }
     public static void glClearBufferfv(uint buffer, int drawbuffer, float* value) { StubStats.Record("glClearBufferfv"); }
     public static void glClearBufferfi(uint buffer, int drawbuffer, float depth, int stencil) { StubStats.Record("glClearBufferfi"); }
-    public static byte* glGetStringi(uint name, uint index) { StubStats.Record("glGetStringi"); return default; }
     public static byte glIsRenderbuffer(uint renderbuffer) { StubStats.Record("glIsRenderbuffer"); return default; }
     public static void glGetRenderbufferParameteriv(uint target, uint pname, int* @params) { StubStats.Record("glGetRenderbufferParameteriv"); }
     public static byte glIsFramebuffer(uint framebuffer) { StubStats.Record("glIsFramebuffer"); return default; }
