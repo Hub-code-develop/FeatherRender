@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <AssemblyName>glfw</AssemblyName>
+    <RootNamespace>FeatherRender.Glfw</RootNamespace>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <PublishAot>true</PublishAot>
+    <NativeLib>Shared</NativeLib>
+    <StripSymbols>true</StripSymbols>
+    <NuGetAudit>false</NuGetAudit>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <IsPackable>false</IsPackable>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <NativeLibraryName>glfw</NativeLibraryName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\FeatherRender\FeatherRender.csproj" />
+  </ItemGroup>
+
+  <!--
+    把 FeatherRender.Native 的 GL C ABI 导出层（GlAbi / GlExports / FrExtras …）一起编进 libglfw：
+    窗口、呈现与 GL 状态必须是同一份核心实例，glfwGetProcAddress 直接把 GL 入口指向本库自身。
+  -->
+  <ItemGroup>
+    <Compile Include="..\FeatherRender.Native\*.cs" Link="GL\%(Filename)%(Extension)" />
+    <Compile Include="..\FeatherRender.Native\Generated\*.cs" Link="GL\Generated\%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <!-- 产出 glfw.dylib / glfw.so，再复制成系统库名 libglfw.dylib / libglfw.so 供 LWJGL / 任意调用方按名加载 -->
+  <Target Name="EmitLibGlfw" AfterTargets="Publish">
+    <Copy SourceFiles="$(PublishDir)$(AssemblyName).dylib" DestinationFiles="$(PublishDir)libglfw.dylib" Condition="Exists('$(PublishDir)$(AssemblyName).dylib')" />
+    <Copy SourceFiles="$(PublishDir)$(AssemblyName).so" DestinationFiles="$(PublishDir)libglfw.so" Condition="Exists('$(PublishDir)$(AssemblyName).so')" />
+  </Target>
+
+</Project>

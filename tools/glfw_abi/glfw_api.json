@@ -1,0 +1,954 @@
+{
+ "source": "GLFW 3.4 include/GLFW/glfw3.h (+ macOS native accessors)",
+ "functions": [
+  {
+   "ret": "int",
+   "name": "glfwInit",
+   "params": "void"
+  },
+  {
+   "ret": "void",
+   "name": "glfwTerminate",
+   "params": "void"
+  },
+  {
+   "ret": "void",
+   "name": "glfwInitHint",
+   "params": "int hint, int value"
+  },
+  {
+   "ret": "void",
+   "name": "glfwInitAllocator",
+   "params": "const GLFWallocator* allocator"
+  },
+  {
+   "ret": "void",
+   "name": "glfwInitVulkanLoader",
+   "params": "PFN_vkGetInstanceProcAddr loader"
+  },
+  {
+   "ret": "void",
+   "name": "glfwGetVersion",
+   "params": "int* major, int* minor, int* rev"
+  },
+  {
+   "ret": "const char*",
+   "name": "glfwGetVersionString",
+   "params": "void"
+  },
+  {
+   "ret": "int",
+   "name": "glfwGetError",
+   "params": "const char** description"
+  },
+  {
+   "ret": "GLFWerrorfun",
+   "name": "glfwSetErrorCallback",
+   "params": "GLFWerrorfun callback"
+  },
+  {
+   "ret": "int",
+   "name": "glfwGetPlatform",
+   "params": "void"
+  },
+  {
+   "ret": "int",
+   "name": "glfwPlatformSupported",
+   "params": "int platform"
+  },
+  {
+   "ret": "GLFWmonitor**",
+   "name": "glfwGetMonitors",
+   "params": "int* count"
+  },
+  {
+   "ret": "GLFWmonitor*",
+   "name": "glfwGetPrimaryMonitor",
+   "params": "void"
+  },
+  {
+   "ret": "void",
+   "name": "glfwGetMonitorPos",
+   "params": "GLFWmonitor* monitor, int* xpos, int* ypos"
+  },
+  {
+   "ret": "void",
+   "name": "glfwGetMonitorWorkarea",
+   "params": "GLFWmonitor* monitor, int* xpos, int* ypos, int* width, int* height"
+  },
+  {
+   "ret": "void",
+   "name": "glfwGetMonitorPhysicalSize",
+   "params": "GLFWmonitor* monitor, int* widthMM, int* heightMM"
+  },
+  {
+   "ret": "void",
+   "name": "glfwGetMonitorContentScale",
+   "params": "GLFWmonitor* monitor, float* xscale, float* yscale"
+  },
+  {
+   "ret": "const char*",
+   "name": "glfwGetMonitorName",
+   "params": "GLFWmonitor* monitor"
+  },
+  {
+   "ret": "void",
+   "name": "glfwSetMonitorUserPointer",
+   "params": "GLFWmonitor* monitor, void* pointer"
+  },
+  {
+   "ret": "void*",
+   "name": "glfwGetMonitorUserPointer",
+   "params": "GLFWmonitor* monitor"
+  },
+  {
+   "ret": "GLFWmonitorfun",
+   "name": "glfwSetMonitorCallback",
+   "params": "GLFWmonitorfun callback"
+  },
+  {
+   "ret": "const GLFWvidmode*",
+   "name": "glfwGetVideoModes",
+   "params": "GLFWmonitor* monitor, int* count"
+  },
+  {
+   "ret": "const GLFWvidmode*",
+   "name": "glfwGetVideoMode",
+   "params": "GLFWmonitor* monitor"
+  },
+  {
+   "ret": "void",
+   "name": "glfwSetGamma",
+   "params": "GLFWmonitor* monitor, float gamma"
+  },
+  {
+   "ret": "const GLFWgammaramp*",
+   "name": "glfwGetGammaRamp",
+   "params": "GLFWmonitor* monitor"
+  },
+  {
+   "ret": "void",
+   "name": "glfwSetGammaRamp",
+   "params": "GLFWmonitor* monitor, const GLFWgammaramp* ramp"
+  },
+  {
+   "ret": "void",
+   "name": "glfwDefaultWindowHints",
+   "params": "void"
+  },
+  {
+   "ret": "void",
+   "name": "glfwWindowHint",
+   "params": "int hint, int value"
+  },
+  {
+   "ret": "void",
+   "name": "glfwWindowHintString",
+   "params": "int hint, const char* value"
+  },
+  {
+   "ret": "GLFWwindow*",
+   "name": "glfwCreateWindow",
+   "params": "int width, int height, const char* title, GLFWmonitor* monitor, GLFWwindow* share"
+  },
+  {
+   "ret": "void",
+   "name": "glfwDestroyWindow",
+   "params": "GLFWwindow* window"
+  },
+  {
+   "ret": "int",
+   "name": "glfwWindowShouldClose",
+   "params": "GLFWwindow* window"
+  },
+  {
+   "ret": "void",
+   "name": "glfwSetWindowShouldClose",
+   "params": "GLFWwindow* window, int value"
+  },
+  {
+   "ret": "const char*",
+   "name": "glfwGetWindowTitle",
+   "params": "GLFWwindow* window"
+  },
+  {
+   "ret": "void",
+   "name": "glfwSetWindowTitle",
+   "params": "GLFWwindow* window, const char* title"
+  },
+  {
+   "ret": "void",
+   "name": "glfwSetWindowIcon",
+   "params": "GLFWwindow* window, int count, const GLFWimage* images"
+  },
+  {
+   "ret": "void",
+   "name": "glfwGetWindowPos",
+   "params": "GLFWwindow* window, int* xpos, int* ypos"
+  },
+  {
+   "ret": "void",
+   "name": "glfwSetWindowPos",
+   "params": "GLFWwindow* window, int xpos, int ypos"
+  },
+  {
+   "ret": "void",
+   "name": "glfwGetWindowSize",
+   "params": "GLFWwindow* window, int* width, int* height"
+  },
+  {
+   "ret": "void",
+   "name": "glfwSetWindowSizeLimits",
+   "params": "GLFWwindow* window, int minwidth, int minheight, int maxwidth, int maxheight"
+  },
+  {
+   "ret": "void",
+   "name": "glfwSetWindowAspectRatio",
+   "params": "GLFWwindow* window, int numer, int denom"
+  },
+  {
+   "ret": "void",
+   "name": "glfwSetWindowSize",
+   "params": "GLFWwindow* window, int width, int height"
+  },
+  {
+   "ret": "void",
+   "name": "glfwGetFramebufferSize",
+   "params": "GLFWwindow* window, int* width, int* height"
+  },
+  {
+   "ret": "void",
+   "name": "glfwGetWindowFrameSize",
+   "params": "GLFWwindow* window, int* left, int* top, int* right, int* bottom"
+  },
+  {
+   "ret": "void",
+   "name": "glfwGetWindowContentScale",
+   "params": "GLFWwindow* window, float* xscale, float* yscale"
+  },
+  {
+   "ret": "float",
+   "name": "glfwGetWindowOpacity",
+   "params": "GLFWwindow* window"
+  },
+  {
+   "ret": "void",
+   "name": "glfwSetWindowOpacity",
+   "params": "GLFWwindow* window, float opacity"
+  },
+  {
+   "ret": "void",
+   "name": "glfwIconifyWindow",
+   "params": "GLFWwindow* window"
+  },
+  {
+   "ret": "void",
+   "name": "glfwRestoreWindow",
+   "params": "GLFWwindow* window"
+  },
+  {
+   "ret": "void",
+   "name": "glfwMaximizeWindow",
+   "params": "GLFWwindow* window"
+  },
+  {
+   "ret": "void",
+   "name": "glfwShowWindow",
+   "params": "GLFWwindow* window"
+  },
+  {
+   "ret": "void",
+   "name": "glfwHideWindow",
+   "params": "GLFWwindow* window"
+  },
+  {
+   "ret": "void",
+   "name": "glfwFocusWindow",
+   "params": "GLFWwindow* window"
+  },
+  {
+   "ret": "void",
+   "name": "glfwRequestWindowAttention",
+   "params": "GLFWwindow* window"
+  },
+  {
+   "ret": "GLFWmonitor*",
+   "name": "glfwGetWindowMonitor",
+   "params": "GLFWwindow* window"
+  },
+  {
+   "ret": "void",
+   "name": "glfwSetWindowMonitor",
+   "params": "GLFWwindow* window, GLFWmonitor* monitor, int xpos, int ypos, int width, int height, int refreshRate"
+  },
+  {
+   "ret": "int",
+   "name": "glfwGetWindowAttrib",
+   "params": "GLFWwindow* window, int attrib"
+  },
+  {
+   "ret": "void",
+   "name": "glfwSetWindowAttrib",
+   "params": "GLFWwindow* window, int attrib, int value"
+  },
+  {
+   "ret": "void",
+   "name": "glfwSetWindowUserPointer",
+   "params": "GLFWwindow* window, void* pointer"
+  },
+  {
+   "ret": "void*",
+   "name": "glfwGetWindowUserPointer",
+   "params": "GLFWwindow* window"
+  },
+  {
+   "ret": "GLFWwindowposfun",
+   "name": "glfwSetWindowPosCallback",
+   "params": "GLFWwindow* window, GLFWwindowposfun callback"
+  },
+  {
+   "ret": "GLFWwindowsizefun",
+   "name": "glfwSetWindowSizeCallback",
+   "params": "GLFWwindow* window, GLFWwindowsizefun callback"
+  },
+  {
+   "ret": "GLFWwindowclosefun",
+   "name": "glfwSetWindowCloseCallback",
+   "params": "GLFWwindow* window, GLFWwindowclosefun callback"
+  },
+  {
+   "ret": "GLFWwindowrefreshfun",
+   "name": "glfwSetWindowRefreshCallback",
+   "params": "GLFWwindow* window, GLFWwindowrefreshfun callback"
+  },
+  {
+   "ret": "GLFWwindowfocusfun",
+   "name": "glfwSetWindowFocusCallback",
+   "params": "GLFWwindow* window, GLFWwindowfocusfun callback"
+  },
+  {
+   "ret": "GLFWwindowiconifyfun",
+   "name": "glfwSetWindowIconifyCallback",
+   "params": "GLFWwindow* window, GLFWwindowiconifyfun callback"
+  },
+  {
+   "ret": "GLFWwindowmaximizefun",
+   "name": "glfwSetWindowMaximizeCallback",
+   "params": "GLFWwindow* window, GLFWwindowmaximizefun callback"
+  },
+  {
+   "ret": "GLFWframebuffersizefun",
+   "name": "glfwSetFramebufferSizeCallback",
+   "params": "GLFWwindow* window, GLFWframebuffersizefun callback"
+  },
+  {
+   "ret": "GLFWwindowcontentscalefun",
+   "name": "glfwSetWindowContentScaleCallback",
+   "params": "GLFWwindow* window, GLFWwindowcontentscalefun callback"
+  },
+  {
+   "ret": "void",
+   "name": "glfwPollEvents",
+   "params": "void"
+  },
+  {
+   "ret": "void",
+   "name": "glfwWaitEvents",
+   "params": "void"
+  },
+  {
+   "ret": "void",
+   "name": "glfwWaitEventsTimeout",
+   "params": "double timeout"
+  },
+  {
+   "ret": "void",
+   "name": "glfwPostEmptyEvent",
+   "params": "void"
+  },
+  {
+   "ret": "int",
+   "name": "glfwGetInputMode",
+   "params": "GLFWwindow* window, int mode"
+  },
+  {
+   "ret": "void",
+   "name": "glfwSetInputMode",
+   "params": "GLFWwindow* window, int mode, int value"
+  },
+  {
+   "ret": "int",
+   "name": "glfwRawMouseMotionSupported",
+   "params": "void"
+  },
+  {
+   "ret": "const char*",
+   "name": "glfwGetKeyName",
+   "params": "int key, int scancode"
+  },
+  {
+   "ret": "int",
+   "name": "glfwGetKeyScancode",
+   "params": "int key"
+  },
+  {
+   "ret": "int",
+   "name": "glfwGetKey",
+   "params": "GLFWwindow* window, int key"
+  },
+  {
+   "ret": "int",
+   "name": "glfwGetMouseButton",
+   "params": "GLFWwindow* window, int button"
+  },
+  {
+   "ret": "void",
+   "name": "glfwGetCursorPos",
+   "params": "GLFWwindow* window, double* xpos, double* ypos"
+  },
+  {
+   "ret": "void",
+   "name": "glfwSetCursorPos",
+   "params": "GLFWwindow* window, double xpos, double ypos"
+  },
+  {
+   "ret": "GLFWcursor*",
+   "name": "glfwCreateCursor",
+   "params": "const GLFWimage* image, int xhot, int yhot"
+  },
+  {
+   "ret": "GLFWcursor*",
+   "name": "glfwCreateStandardCursor",
+   "params": "int shape"
+  },
+  {
+   "ret": "void",
+   "name": "glfwDestroyCursor",
+   "params": "GLFWcursor* cursor"
+  },
+  {
+   "ret": "void",
+   "name": "glfwSetCursor",
+   "params": "GLFWwindow* window, GLFWcursor* cursor"
+  },
+  {
+   "ret": "GLFWkeyfun",
+   "name": "glfwSetKeyCallback",
+   "params": "GLFWwindow* window, GLFWkeyfun callback"
+  },
+  {
+   "ret": "GLFWcharfun",
+   "name": "glfwSetCharCallback",
+   "params": "GLFWwindow* window, GLFWcharfun callback"
+  },
+  {
+   "ret": "GLFWcharmodsfun",
+   "name": "glfwSetCharModsCallback",
+   "params": "GLFWwindow* window, GLFWcharmodsfun callback"
+  },
+  {
+   "ret": "GLFWmousebuttonfun",
+   "name": "glfwSetMouseButtonCallback",
+   "params": "GLFWwindow* window, GLFWmousebuttonfun callback"
+  },
+  {
+   "ret": "GLFWcursorposfun",
+   "name": "glfwSetCursorPosCallback",
+   "params": "GLFWwindow* window, GLFWcursorposfun callback"
+  },
+  {
+   "ret": "GLFWcursorenterfun",
+   "name": "glfwSetCursorEnterCallback",
+   "params": "GLFWwindow* window, GLFWcursorenterfun callback"
+  },
+  {
+   "ret": "GLFWscrollfun",
+   "name": "glfwSetScrollCallback",
+   "params": "GLFWwindow* window, GLFWscrollfun callback"
+  },
+  {
+   "ret": "GLFWdropfun",
+   "name": "glfwSetDropCallback",
+   "params": "GLFWwindow* window, GLFWdropfun callback"
+  },
+  {
+   "ret": "int",
+   "name": "glfwJoystickPresent",
+   "params": "int jid"
+  },
+  {
+   "ret": "const float*",
+   "name": "glfwGetJoystickAxes",
+   "params": "int jid, int* count"
+  },
+  {
+   "ret": "const unsigned char*",
+   "name": "glfwGetJoystickButtons",
+   "params": "int jid, int* count"
+  },
+  {
+   "ret": "const unsigned char*",
+   "name": "glfwGetJoystickHats",
+   "params": "int jid, int* count"
+  },
+  {
+   "ret": "const char*",
+   "name": "glfwGetJoystickName",
+   "params": "int jid"
+  },
+  {
+   "ret": "const char*",
+   "name": "glfwGetJoystickGUID",
+   "params": "int jid"
+  },
+  {
+   "ret": "void",
+   "name": "glfwSetJoystickUserPointer",
+   "params": "int jid, void* pointer"
+  },
+  {
+   "ret": "void*",
+   "name": "glfwGetJoystickUserPointer",
+   "params": "int jid"
+  },
+  {
+   "ret": "int",
+   "name": "glfwJoystickIsGamepad",
+   "params": "int jid"
+  },
+  {
+   "ret": "GLFWjoystickfun",
+   "name": "glfwSetJoystickCallback",
+   "params": "GLFWjoystickfun callback"
+  },
+  {
+   "ret": "int",
+   "name": "glfwUpdateGamepadMappings",
+   "params": "const char* string"
+  },
+  {
+   "ret": "const char*",
+   "name": "glfwGetGamepadName",
+   "params": "int jid"
+  },
+  {
+   "ret": "int",
+   "name": "glfwGetGamepadState",
+   "params": "int jid, GLFWgamepadstate* state"
+  },
+  {
+   "ret": "void",
+   "name": "glfwSetClipboardString",
+   "params": "GLFWwindow* window, const char* string"
+  },
+  {
+   "ret": "const char*",
+   "name": "glfwGetClipboardString",
+   "params": "GLFWwindow* window"
+  },
+  {
+   "ret": "double",
+   "name": "glfwGetTime",
+   "params": "void"
+  },
+  {
+   "ret": "void",
+   "name": "glfwSetTime",
+   "params": "double time"
+  },
+  {
+   "ret": "uint64_t",
+   "name": "glfwGetTimerValue",
+   "params": "void"
+  },
+  {
+   "ret": "uint64_t",
+   "name": "glfwGetTimerFrequency",
+   "params": "void"
+  },
+  {
+   "ret": "void",
+   "name": "glfwMakeContextCurrent",
+   "params": "GLFWwindow* window"
+  },
+  {
+   "ret": "GLFWwindow*",
+   "name": "glfwGetCurrentContext",
+   "params": "void"
+  },
+  {
+   "ret": "void",
+   "name": "glfwSwapBuffers",
+   "params": "GLFWwindow* window"
+  },
+  {
+   "ret": "void",
+   "name": "glfwSwapInterval",
+   "params": "int interval"
+  },
+  {
+   "ret": "int",
+   "name": "glfwExtensionSupported",
+   "params": "const char* extension"
+  },
+  {
+   "ret": "GLFWglproc",
+   "name": "glfwGetProcAddress",
+   "params": "const char* procname"
+  },
+  {
+   "ret": "int",
+   "name": "glfwVulkanSupported",
+   "params": "void"
+  },
+  {
+   "ret": "const char**",
+   "name": "glfwGetRequiredInstanceExtensions",
+   "params": "uint32_t* count"
+  },
+  {
+   "ret": "GLFWvkproc",
+   "name": "glfwGetInstanceProcAddress",
+   "params": "VkInstance instance, const char* procname"
+  },
+  {
+   "ret": "int",
+   "name": "glfwGetPhysicalDevicePresentationSupport",
+   "params": "VkInstance instance, VkPhysicalDevice device, uint32_t queuefamily"
+  },
+  {
+   "ret": "VkResult",
+   "name": "glfwCreateWindowSurface",
+   "params": "VkInstance instance, GLFWwindow* window, const VkAllocationCallbacks* allocator, VkSurfaceKHR* surface"
+  },
+  {
+   "ret": "nint",
+   "name": "glfwGetCocoaMonitor",
+   "params": "nint monitor"
+  },
+  {
+   "ret": "nint",
+   "name": "glfwGetCocoaWindow",
+   "params": "nint window"
+  },
+  {
+   "ret": "nint",
+   "name": "glfwGetNSGLContext",
+   "params": "nint window"
+  }
+ ],
+ "defines": {
+  "GLFW_VERSION_MAJOR": 3,
+  "GLFW_VERSION_MINOR": 4,
+  "GLFW_VERSION_REVISION": 0,
+  "GLFW_TRUE": 1,
+  "GLFW_FALSE": 0,
+  "GLFW_RELEASE": 0,
+  "GLFW_PRESS": 1,
+  "GLFW_REPEAT": 2,
+  "GLFW_HAT_CENTERED": 0,
+  "GLFW_HAT_UP": 1,
+  "GLFW_HAT_RIGHT": 2,
+  "GLFW_HAT_DOWN": 4,
+  "GLFW_HAT_LEFT": 8,
+  "GLFW_KEY_UNKNOWN": -1,
+  "GLFW_KEY_SPACE": 32,
+  "GLFW_KEY_APOSTROPHE": 39,
+  "GLFW_KEY_COMMA": 44,
+  "GLFW_KEY_MINUS": 45,
+  "GLFW_KEY_PERIOD": 46,
+  "GLFW_KEY_SLASH": 47,
+  "GLFW_KEY_0": 48,
+  "GLFW_KEY_1": 49,
+  "GLFW_KEY_2": 50,
+  "GLFW_KEY_3": 51,
+  "GLFW_KEY_4": 52,
+  "GLFW_KEY_5": 53,
+  "GLFW_KEY_6": 54,
+  "GLFW_KEY_7": 55,
+  "GLFW_KEY_8": 56,
+  "GLFW_KEY_9": 57,
+  "GLFW_KEY_SEMICOLON": 59,
+  "GLFW_KEY_EQUAL": 61,
+  "GLFW_KEY_A": 65,
+  "GLFW_KEY_B": 66,
+  "GLFW_KEY_C": 67,
+  "GLFW_KEY_D": 68,
+  "GLFW_KEY_E": 69,
+  "GLFW_KEY_F": 70,
+  "GLFW_KEY_G": 71,
+  "GLFW_KEY_H": 72,
+  "GLFW_KEY_I": 73,
+  "GLFW_KEY_J": 74,
+  "GLFW_KEY_K": 75,
+  "GLFW_KEY_L": 76,
+  "GLFW_KEY_M": 77,
+  "GLFW_KEY_N": 78,
+  "GLFW_KEY_O": 79,
+  "GLFW_KEY_P": 80,
+  "GLFW_KEY_Q": 81,
+  "GLFW_KEY_R": 82,
+  "GLFW_KEY_S": 83,
+  "GLFW_KEY_T": 84,
+  "GLFW_KEY_U": 85,
+  "GLFW_KEY_V": 86,
+  "GLFW_KEY_W": 87,
+  "GLFW_KEY_X": 88,
+  "GLFW_KEY_Y": 89,
+  "GLFW_KEY_Z": 90,
+  "GLFW_KEY_LEFT_BRACKET": 91,
+  "GLFW_KEY_BACKSLASH": 92,
+  "GLFW_KEY_RIGHT_BRACKET": 93,
+  "GLFW_KEY_GRAVE_ACCENT": 96,
+  "GLFW_KEY_WORLD_1": 161,
+  "GLFW_KEY_WORLD_2": 162,
+  "GLFW_KEY_ESCAPE": 256,
+  "GLFW_KEY_ENTER": 257,
+  "GLFW_KEY_TAB": 258,
+  "GLFW_KEY_BACKSPACE": 259,
+  "GLFW_KEY_INSERT": 260,
+  "GLFW_KEY_DELETE": 261,
+  "GLFW_KEY_RIGHT": 262,
+  "GLFW_KEY_LEFT": 263,
+  "GLFW_KEY_DOWN": 264,
+  "GLFW_KEY_UP": 265,
+  "GLFW_KEY_PAGE_UP": 266,
+  "GLFW_KEY_PAGE_DOWN": 267,
+  "GLFW_KEY_HOME": 268,
+  "GLFW_KEY_END": 269,
+  "GLFW_KEY_CAPS_LOCK": 280,
+  "GLFW_KEY_SCROLL_LOCK": 281,
+  "GLFW_KEY_NUM_LOCK": 282,
+  "GLFW_KEY_PRINT_SCREEN": 283,
+  "GLFW_KEY_PAUSE": 284,
+  "GLFW_KEY_F1": 290,
+  "GLFW_KEY_F2": 291,
+  "GLFW_KEY_F3": 292,
+  "GLFW_KEY_F4": 293,
+  "GLFW_KEY_F5": 294,
+  "GLFW_KEY_F6": 295,
+  "GLFW_KEY_F7": 296,
+  "GLFW_KEY_F8": 297,
+  "GLFW_KEY_F9": 298,
+  "GLFW_KEY_F10": 299,
+  "GLFW_KEY_F11": 300,
+  "GLFW_KEY_F12": 301,
+  "GLFW_KEY_F13": 302,
+  "GLFW_KEY_F14": 303,
+  "GLFW_KEY_F15": 304,
+  "GLFW_KEY_F16": 305,
+  "GLFW_KEY_F17": 306,
+  "GLFW_KEY_F18": 307,
+  "GLFW_KEY_F19": 308,
+  "GLFW_KEY_F20": 309,
+  "GLFW_KEY_F21": 310,
+  "GLFW_KEY_F22": 311,
+  "GLFW_KEY_F23": 312,
+  "GLFW_KEY_F24": 313,
+  "GLFW_KEY_F25": 314,
+  "GLFW_KEY_KP_0": 320,
+  "GLFW_KEY_KP_1": 321,
+  "GLFW_KEY_KP_2": 322,
+  "GLFW_KEY_KP_3": 323,
+  "GLFW_KEY_KP_4": 324,
+  "GLFW_KEY_KP_5": 325,
+  "GLFW_KEY_KP_6": 326,
+  "GLFW_KEY_KP_7": 327,
+  "GLFW_KEY_KP_8": 328,
+  "GLFW_KEY_KP_9": 329,
+  "GLFW_KEY_KP_DECIMAL": 330,
+  "GLFW_KEY_KP_DIVIDE": 331,
+  "GLFW_KEY_KP_MULTIPLY": 332,
+  "GLFW_KEY_KP_SUBTRACT": 333,
+  "GLFW_KEY_KP_ADD": 334,
+  "GLFW_KEY_KP_ENTER": 335,
+  "GLFW_KEY_KP_EQUAL": 336,
+  "GLFW_KEY_LEFT_SHIFT": 340,
+  "GLFW_KEY_LEFT_CONTROL": 341,
+  "GLFW_KEY_LEFT_ALT": 342,
+  "GLFW_KEY_LEFT_SUPER": 343,
+  "GLFW_KEY_RIGHT_SHIFT": 344,
+  "GLFW_KEY_RIGHT_CONTROL": 345,
+  "GLFW_KEY_RIGHT_ALT": 346,
+  "GLFW_KEY_RIGHT_SUPER": 347,
+  "GLFW_KEY_MENU": 348,
+  "GLFW_MOD_SHIFT": 1,
+  "GLFW_MOD_CONTROL": 2,
+  "GLFW_MOD_ALT": 4,
+  "GLFW_MOD_SUPER": 8,
+  "GLFW_MOD_CAPS_LOCK": 16,
+  "GLFW_MOD_NUM_LOCK": 32,
+  "GLFW_MOUSE_BUTTON_1": 0,
+  "GLFW_MOUSE_BUTTON_2": 1,
+  "GLFW_MOUSE_BUTTON_3": 2,
+  "GLFW_MOUSE_BUTTON_4": 3,
+  "GLFW_MOUSE_BUTTON_5": 4,
+  "GLFW_MOUSE_BUTTON_6": 5,
+  "GLFW_MOUSE_BUTTON_7": 6,
+  "GLFW_MOUSE_BUTTON_8": 7,
+  "GLFW_JOYSTICK_1": 0,
+  "GLFW_JOYSTICK_2": 1,
+  "GLFW_JOYSTICK_3": 2,
+  "GLFW_JOYSTICK_4": 3,
+  "GLFW_JOYSTICK_5": 4,
+  "GLFW_JOYSTICK_6": 5,
+  "GLFW_JOYSTICK_7": 6,
+  "GLFW_JOYSTICK_8": 7,
+  "GLFW_JOYSTICK_9": 8,
+  "GLFW_JOYSTICK_10": 9,
+  "GLFW_JOYSTICK_11": 10,
+  "GLFW_JOYSTICK_12": 11,
+  "GLFW_JOYSTICK_13": 12,
+  "GLFW_JOYSTICK_14": 13,
+  "GLFW_JOYSTICK_15": 14,
+  "GLFW_JOYSTICK_16": 15,
+  "GLFW_GAMEPAD_BUTTON_A": 0,
+  "GLFW_GAMEPAD_BUTTON_B": 1,
+  "GLFW_GAMEPAD_BUTTON_X": 2,
+  "GLFW_GAMEPAD_BUTTON_Y": 3,
+  "GLFW_GAMEPAD_BUTTON_LEFT_BUMPER": 4,
+  "GLFW_GAMEPAD_BUTTON_RIGHT_BUMPER": 5,
+  "GLFW_GAMEPAD_BUTTON_BACK": 6,
+  "GLFW_GAMEPAD_BUTTON_START": 7,
+  "GLFW_GAMEPAD_BUTTON_GUIDE": 8,
+  "GLFW_GAMEPAD_BUTTON_LEFT_THUMB": 9,
+  "GLFW_GAMEPAD_BUTTON_RIGHT_THUMB": 10,
+  "GLFW_GAMEPAD_BUTTON_DPAD_UP": 11,
+  "GLFW_GAMEPAD_BUTTON_DPAD_RIGHT": 12,
+  "GLFW_GAMEPAD_BUTTON_DPAD_DOWN": 13,
+  "GLFW_GAMEPAD_BUTTON_DPAD_LEFT": 14,
+  "GLFW_GAMEPAD_AXIS_LEFT_X": 0,
+  "GLFW_GAMEPAD_AXIS_LEFT_Y": 1,
+  "GLFW_GAMEPAD_AXIS_RIGHT_X": 2,
+  "GLFW_GAMEPAD_AXIS_RIGHT_Y": 3,
+  "GLFW_GAMEPAD_AXIS_LEFT_TRIGGER": 4,
+  "GLFW_GAMEPAD_AXIS_RIGHT_TRIGGER": 5,
+  "GLFW_NO_ERROR": 0,
+  "GLFW_NOT_INITIALIZED": 65537,
+  "GLFW_NO_CURRENT_CONTEXT": 65538,
+  "GLFW_INVALID_ENUM": 65539,
+  "GLFW_INVALID_VALUE": 65540,
+  "GLFW_OUT_OF_MEMORY": 65541,
+  "GLFW_API_UNAVAILABLE": 65542,
+  "GLFW_VERSION_UNAVAILABLE": 65543,
+  "GLFW_PLATFORM_ERROR": 65544,
+  "GLFW_FORMAT_UNAVAILABLE": 65545,
+  "GLFW_NO_WINDOW_CONTEXT": 65546,
+  "GLFW_CURSOR_UNAVAILABLE": 65547,
+  "GLFW_FEATURE_UNAVAILABLE": 65548,
+  "GLFW_FEATURE_UNIMPLEMENTED": 65549,
+  "GLFW_PLATFORM_UNAVAILABLE": 65550,
+  "GLFW_FOCUSED": 131073,
+  "GLFW_ICONIFIED": 131074,
+  "GLFW_RESIZABLE": 131075,
+  "GLFW_VISIBLE": 131076,
+  "GLFW_DECORATED": 131077,
+  "GLFW_AUTO_ICONIFY": 131078,
+  "GLFW_FLOATING": 131079,
+  "GLFW_MAXIMIZED": 131080,
+  "GLFW_CENTER_CURSOR": 131081,
+  "GLFW_TRANSPARENT_FRAMEBUFFER": 131082,
+  "GLFW_HOVERED": 131083,
+  "GLFW_FOCUS_ON_SHOW": 131084,
+  "GLFW_MOUSE_PASSTHROUGH": 131085,
+  "GLFW_POSITION_X": 131086,
+  "GLFW_POSITION_Y": 131087,
+  "GLFW_RED_BITS": 135169,
+  "GLFW_GREEN_BITS": 135170,
+  "GLFW_BLUE_BITS": 135171,
+  "GLFW_ALPHA_BITS": 135172,
+  "GLFW_DEPTH_BITS": 135173,
+  "GLFW_STENCIL_BITS": 135174,
+  "GLFW_ACCUM_RED_BITS": 135175,
+  "GLFW_ACCUM_GREEN_BITS": 135176,
+  "GLFW_ACCUM_BLUE_BITS": 135177,
+  "GLFW_ACCUM_ALPHA_BITS": 135178,
+  "GLFW_AUX_BUFFERS": 135179,
+  "GLFW_STEREO": 135180,
+  "GLFW_SAMPLES": 135181,
+  "GLFW_SRGB_CAPABLE": 135182,
+  "GLFW_REFRESH_RATE": 135183,
+  "GLFW_DOUBLEBUFFER": 135184,
+  "GLFW_CLIENT_API": 139265,
+  "GLFW_CONTEXT_VERSION_MAJOR": 139266,
+  "GLFW_CONTEXT_VERSION_MINOR": 139267,
+  "GLFW_CONTEXT_REVISION": 139268,
+  "GLFW_CONTEXT_ROBUSTNESS": 139269,
+  "GLFW_OPENGL_FORWARD_COMPAT": 139270,
+  "GLFW_CONTEXT_DEBUG": 139271,
+  "GLFW_OPENGL_PROFILE": 139272,
+  "GLFW_CONTEXT_RELEASE_BEHAVIOR": 139273,
+  "GLFW_CONTEXT_NO_ERROR": 139274,
+  "GLFW_CONTEXT_CREATION_API": 139275,
+  "GLFW_SCALE_TO_MONITOR": 139276,
+  "GLFW_SCALE_FRAMEBUFFER": 139277,
+  "GLFW_COCOA_RETINA_FRAMEBUFFER": 143361,
+  "GLFW_COCOA_FRAME_NAME": 143362,
+  "GLFW_COCOA_GRAPHICS_SWITCHING": 143363,
+  "GLFW_X11_CLASS_NAME": 147457,
+  "GLFW_X11_INSTANCE_NAME": 147458,
+  "GLFW_WIN32_KEYBOARD_MENU": 151553,
+  "GLFW_WIN32_SHOWDEFAULT": 151554,
+  "GLFW_WAYLAND_APP_ID": 155649,
+  "GLFW_NO_API": 0,
+  "GLFW_OPENGL_API": 196609,
+  "GLFW_OPENGL_ES_API": 196610,
+  "GLFW_NO_ROBUSTNESS": 0,
+  "GLFW_NO_RESET_NOTIFICATION": 200705,
+  "GLFW_LOSE_CONTEXT_ON_RESET": 200706,
+  "GLFW_OPENGL_ANY_PROFILE": 0,
+  "GLFW_OPENGL_CORE_PROFILE": 204801,
+  "GLFW_OPENGL_COMPAT_PROFILE": 204802,
+  "GLFW_CURSOR": 208897,
+  "GLFW_STICKY_KEYS": 208898,
+  "GLFW_STICKY_MOUSE_BUTTONS": 208899,
+  "GLFW_LOCK_KEY_MODS": 208900,
+  "GLFW_RAW_MOUSE_MOTION": 208901,
+  "GLFW_CURSOR_NORMAL": 212993,
+  "GLFW_CURSOR_HIDDEN": 212994,
+  "GLFW_CURSOR_DISABLED": 212995,
+  "GLFW_CURSOR_CAPTURED": 212996,
+  "GLFW_ANY_RELEASE_BEHAVIOR": 0,
+  "GLFW_RELEASE_BEHAVIOR_FLUSH": 217089,
+  "GLFW_RELEASE_BEHAVIOR_NONE": 217090,
+  "GLFW_NATIVE_CONTEXT_API": 221185,
+  "GLFW_EGL_CONTEXT_API": 221186,
+  "GLFW_OSMESA_CONTEXT_API": 221187,
+  "GLFW_ANGLE_PLATFORM_TYPE_NONE": 225281,
+  "GLFW_ANGLE_PLATFORM_TYPE_OPENGL": 225282,
+  "GLFW_ANGLE_PLATFORM_TYPE_OPENGLES": 225283,
+  "GLFW_ANGLE_PLATFORM_TYPE_D3D9": 225284,
+  "GLFW_ANGLE_PLATFORM_TYPE_D3D11": 225285,
+  "GLFW_ANGLE_PLATFORM_TYPE_VULKAN": 225287,
+  "GLFW_ANGLE_PLATFORM_TYPE_METAL": 225288,
+  "GLFW_WAYLAND_PREFER_LIBDECOR": 229377,
+  "GLFW_WAYLAND_DISABLE_LIBDECOR": 229378,
+  "GLFW_ANY_POSITION": 2147483648,
+  "GLFW_ARROW_CURSOR": 221185,
+  "GLFW_IBEAM_CURSOR": 221186,
+  "GLFW_CROSSHAIR_CURSOR": 221187,
+  "GLFW_POINTING_HAND_CURSOR": 221188,
+  "GLFW_RESIZE_EW_CURSOR": 221189,
+  "GLFW_RESIZE_NS_CURSOR": 221190,
+  "GLFW_RESIZE_NWSE_CURSOR": 221191,
+  "GLFW_RESIZE_NESW_CURSOR": 221192,
+  "GLFW_RESIZE_ALL_CURSOR": 221193,
+  "GLFW_NOT_ALLOWED_CURSOR": 221194,
+  "GLFW_CONNECTED": 262145,
+  "GLFW_DISCONNECTED": 262146,
+  "GLFW_JOYSTICK_HAT_BUTTONS": 327681,
+  "GLFW_ANGLE_PLATFORM_TYPE": 327682,
+  "GLFW_PLATFORM": 327683,
+  "GLFW_COCOA_CHDIR_RESOURCES": 331777,
+  "GLFW_COCOA_MENUBAR": 331778,
+  "GLFW_X11_XCB_VULKAN_SURFACE": 335873,
+  "GLFW_WAYLAND_LIBDECOR": 339969,
+  "GLFW_ANY_PLATFORM": 393216,
+  "GLFW_PLATFORM_WIN32": 393217,
+  "GLFW_PLATFORM_COCOA": 393218,
+  "GLFW_PLATFORM_WAYLAND": 393219,
+  "GLFW_PLATFORM_X11": 393220,
+  "GLFW_PLATFORM_NULL": 393221,
+  "GLFW_DONT_CARE": -1
+ }
+}

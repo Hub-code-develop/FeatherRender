@@ -18,7 +18,7 @@ internal static unsafe class Rasterizer
     private static Value[] s_zero = [];
 
     public static void Draw(uint mode, int first, int count, nint indexOffset, uint indexType, int instanceCount,
-        bool indexed, LinkedProgramData data, FramebufferObject fb, VertexArrayObject vao)
+        bool indexed, LinkedProgramData data, FramebufferObject fb, VertexArrayObject vao, int baseVertex = 0)
     {
         GL.SyncUniformBlocks(data);
         var vs = data.Vertex;
@@ -62,7 +62,7 @@ internal static unsafe class Rasterizer
                 int vertexId;
                 if (indexed)
                 {
-                    vertexIndex = ReadIndex(elem!, (int)indexOffset + v * elemSize, elemSize);
+                    vertexIndex = ReadIndex(elem!, (int)indexOffset + v * elemSize, elemSize) + baseVertex;
                     vertexId = vertexIndex;
                 }
                 else

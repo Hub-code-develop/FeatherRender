@@ -148,6 +148,12 @@ public static partial class GL
     public const uint GL_PIXEL_PACK_BUFFER = 0x88EB, GL_PIXEL_UNPACK_BUFFER = 0x88EC;
     public const uint GL_COPY_READ_BUFFER = 0x8F36, GL_COPY_WRITE_BUFFER = 0x8F37;
     public const uint GL_TRANSFORM_FEEDBACK_BUFFER = 0x8C8E;
+    public const uint GL_DRAW_INDIRECT_BUFFER = 0x8F3F;
+    public const uint GL_SHADER_STORAGE_BUFFER = 0x90D2;
+    public const uint GL_DISPATCH_INDIRECT_BUFFER = 0x90EE;
+    public const uint GL_ATOMIC_COUNTER_BUFFER = 0x92C0;
+    public const uint GL_PARAMETER_BUFFER = 0x80EE;
+    public const uint GL_QUERY_BUFFER = 0x9192;
     public const uint GL_MAP_READ_BIT = 0x0001, GL_MAP_WRITE_BIT = 0x0002;
     public const uint GL_MAP_INVALIDATE_RANGE_BIT = 0x0004, GL_MAP_INVALIDATE_BUFFER_BIT = 0x0008;
     public const uint GL_MAP_FLUSH_EXPLICIT_BIT = 0x0010, GL_MAP_UNSYNCHRONIZED_BIT = 0x0020;
@@ -167,6 +173,10 @@ public static partial class GL
     public const uint GL_QUERY_RESULT = 0x8866, GL_QUERY_RESULT_AVAILABLE = 0x8867;
     public const uint GL_SAMPLES_PASSED = 0x8914, GL_ANY_SAMPLES_PASSED = 0x8C2F;
     public const uint GL_TEXTURE_2D_ARRAY = 0x8C1A, GL_TEXTURE_3D = 0x806F;
+    public const uint GL_TEXTURE_CUBE_MAP = 0x8513;
+    public const uint GL_TEXTURE_CUBE_MAP_POSITIVE_X = 0x8515, GL_TEXTURE_CUBE_MAP_NEGATIVE_X = 0x8516;
+    public const uint GL_TEXTURE_CUBE_MAP_POSITIVE_Y = 0x8517, GL_TEXTURE_CUBE_MAP_NEGATIVE_Y = 0x8518;
+    public const uint GL_TEXTURE_CUBE_MAP_POSITIVE_Z = 0x8519, GL_TEXTURE_CUBE_MAP_NEGATIVE_Z = 0x851A;
 
     public const int MaxAttribs = 32;
     public const int MaxTextureUnits = 16;
@@ -243,6 +253,9 @@ public static partial class GL
     internal sealed class LinkedProgramData
     {
         public CompiledShader Vertex = null!, Fragment = null!;
+        public string VertexSource = "";
+        public string FragmentSource = "";
+        public uint ProgramId;
         public string[] UniformNames = [];
         public VType[] UniformTypes = [];
         public int[] VertexUniformMap = [];   // 链接后位置 → 顶点着色器局部索引（-1 表示不在此阶段）
@@ -293,6 +306,8 @@ public static partial class GL
         public uint WrapS = GL_CLAMP_TO_EDGE;
         public uint WrapT = GL_CLAMP_TO_EDGE;
         public bool Allocated => Pixels.Length > 0;
+        public uint Target = GL_TEXTURE_2D;      // GL_TEXTURE_2D / GL_TEXTURE_CUBE_MAP
+        public byte[][]? Faces;                 // 立方体 6 面（RGBA8）；Pixels 指向第 0 面作为采样回退
 
         public int Wrap(float u, int size, uint mode)
         {
@@ -367,7 +382,11 @@ public static partial class GL
 
     private static uint s_boundArrayBuffer;
     private static uint s_boundPixelPackBuffer, s_boundPixelUnpackBuffer, s_boundUniformBuffer;
+    // 其余缓冲绑定目标（COPY_READ/COPY_WRITE/DRAW_INDIRECT/SHADER_STORAGE/TRANSFORM_FEEDBACK 等）统一记录
+    internal static readonly Dictionary<uint, uint> s_otherBufferBindings = new();
     internal static readonly uint[] s_uniformBufferBindings = new uint[MaxUniformBufferBindings];
+    internal static readonly nint[] s_uniformBufferOffsets = new nint[MaxUniformBufferBindings];
+    internal static readonly nint[] s_uniformBufferSizes = new nint[MaxUniformBufferBindings];
     internal static readonly Dictionary<uint, SyncObject> s_syncObjects = new();
     private static uint s_nextSync = 1;
     private static uint s_boundVertexArray;
@@ -383,8 +402,8 @@ public static partial class GL
     internal static int[] s_scissor = [0, 0, 0, 0];
     internal static bool s_scissorTest;
 
-    internal static readonly bool[] s_caps = new bool[3]; // 0 depth / 1 cull / 2 blend
-    private const int CapDepth = 0, CapCull = 1, CapBlend = 2;
+    internal static readonly bool[] s_caps = new bool[4]; // 0 depth / 1 cull / 2 blend / 3 scissor
+    private const int CapDepth = 0, CapCull = 1, CapBlend = 2, CapScissor = 3;
 
     internal static float[] s_clearColor = [0f, 0f, 0f, 0f];
     internal static double s_clearDepth = 1.0;
@@ -401,6 +420,14 @@ public static partial class GL
     internal static float s_depthNear = 0f, s_depthFar = 1f;
 
     private static uint s_error;
+    // GL_UNPACK_* / GL_PACK_* 像素存储状态：纹理上传（glTexImage2D / glTexSubImage2D）据此计算行跨距与起始偏移
+    private static int s_unpackAlignment = 4, s_unpackRowLength, s_unpackSkipRows, s_unpackSkipPixels;
+    private static int s_packAlignment = 4, s_packRowLength, s_packSkipRows, s_packSkipPixels;
+    public static int UnpackAlignment => s_unpackAlignment;
+    public static int UnpackRowLength => s_unpackRowLength;
+    public static int UnpackSkipRows => s_unpackSkipRows;
+    public static int UnpackSkipPixels => s_unpackSkipPixels;
+    private static readonly HashSet<string> s_errorSeen = new();
 
     internal static ExecContext s_exec = new();
 
@@ -418,6 +445,10 @@ public static partial class GL
         s_textures.Clear(); s_renderbuffers.Clear(); s_framebuffers.Clear();
         s_syncObjects.Clear(); s_nextSync = 1;
         Array.Clear(s_uniformBufferBindings);
+        Array.Clear(s_uniformBufferOffsets);
+        Array.Clear(s_uniformBufferSizes);
+        s_unpackAlignment = 4; s_unpackRowLength = 0; s_unpackSkipRows = 0; s_unpackSkipPixels = 0;
+        s_packAlignment = 4; s_packRowLength = 0; s_packSkipRows = 0; s_packSkipPixels = 0;
         s_nextBuffer = s_nextVao = s_nextShader = s_nextProgram = 1;
         s_nextTexture = s_nextRenderbuffer = s_nextFramebuffer = 1;
 
@@ -432,6 +463,7 @@ public static partial class GL
 
         s_boundArrayBuffer = 1; s_boundVertexArray = 0; s_boundProgram = 0;
         s_boundPixelPackBuffer = s_boundPixelUnpackBuffer = s_boundUniformBuffer = 0;
+        s_otherBufferBindings.Clear();
         s_drawFramebuffer = 0; s_readFramebuffer = 0; s_boundRenderbuffer = 0;
         s_activeTextureUnit = 0;
         Array.Clear(s_boundTextures); Array.Clear(s_textureUnits);
@@ -462,8 +494,14 @@ public static partial class GL
     internal static bool ScissorEnabled() => s_scissorTest;
     internal static (int X, int Y, int W, int H) ScissorRect() => (s_scissor[0], s_scissor[1], s_scissor[2], s_scissor[3]);
 
-    internal static void SetError(uint error)
+    internal static void SetError(uint error, [System.Runtime.CompilerServices.CallerMemberName] string member = "")
     {
+        if (error != GL_NO_ERROR && Environment.GetEnvironmentVariable("FR_GL_DEBUG") == "1")
+        {
+            lock (s_errorSeen)
+                if (s_errorSeen.Count < 64 && s_errorSeen.Add($"{member}:{error:X4}"))
+                    Console.Error.WriteLine($"[FeatherRender.GL] SetError 0x{error:X4} @ {member}");
+        }
         if (error != GL_NO_ERROR)
             RaiseDebugMessage(GL_DEBUG_SOURCE_API, GL_DEBUG_TYPE_ERROR, GL_DEBUG_SEVERITY_MEDIUM,
                 error, $"GL error 0x{error:X4}");
@@ -484,6 +522,7 @@ public static partial class GL
         GL_DEPTH_TEST => CapDepth,
         GL_CULL_FACE => CapCull,
         GL_BLEND => CapBlend,
+        GL_SCISSOR_TEST => CapScissor,
         _ => -1,
     };
 
@@ -491,22 +530,44 @@ public static partial class GL
     {
         EnsureInitialized();
         int i = CapIndex(cap);
-        if (i < 0) { SetError(GL_INVALID_ENUM); return; }
+        if (i < 0)
+        {
+            if (IsPassiveCap(cap)) { s_miscCaps.Add(cap); return; }
+            if (Environment.GetEnvironmentVariable("FR_GL_DEBUG") == "1")
+                Console.Error.WriteLine($"[FeatherRender.GL] glEnable 未支持的 cap=0x{cap:X4}");
+            SetError(GL_INVALID_ENUM); return;
+        }
         s_caps[i] = true;
+        if (i == CapScissor) s_scissorTest = true;
     }
+
+    // 软件光栅器不建模的合法开关（立方体无缝、多重采样、sRGB、调试输出等）：记录状态但不报错
+    private static readonly HashSet<uint> s_miscCaps = new();
+    private static bool IsPassiveCap(uint cap) => cap switch
+    {
+        0x884F or 0x92E0 or 0x8242 or 0x809D or 0x809E or 0x809F or 0x80A0 or 0x0BD0 or 0x8037
+            or 0x8DB9 or 0x8642 or 0x8C89 or 0x8F9D or 0x8D69 or 0x0B41 or 0x0B20 or 0x0BF2 or 0x0B90
+            or 0x864F or 0x2A01 or 0x2A02 or 0x8E51 or 0x0C10 or 0x0C11 => true,
+        _ => false,
+    };
 
     public static void glDisable(uint cap)
     {
         EnsureInitialized();
         int i = CapIndex(cap);
-        if (i < 0) { SetError(GL_INVALID_ENUM); return; }
+        if (i < 0)
+        {
+            if (IsPassiveCap(cap)) { s_miscCaps.Remove(cap); return; }
+            SetError(GL_INVALID_ENUM); return;
+        }
         s_caps[i] = false;
+        if (i == CapScissor) s_scissorTest = false;
     }
 
     public static bool glIsEnabled(uint cap)
     {
         int i = CapIndex(cap);
-        return i >= 0 && s_caps[i];
+        return i >= 0 ? s_caps[i] : s_miscCaps.Contains(cap);
     }
 
     public static void glViewport(int x, int y, int width, int height)
@@ -577,6 +638,8 @@ public static partial class GL
 
     // ---------------------------------------------------------------- glGetIntegerv（常用项）
 
+    public const int MaxTextureSize = 16384;
+
     public static int glGetIntegerv(uint pname)
     {
         EnsureInitialized();
@@ -590,19 +653,71 @@ public static partial class GL
             case GL_DRAW_FRAMEBUFFER_BINDING: return (int)s_drawFramebuffer;
             case GL_READ_FRAMEBUFFER_BINDING: return (int)s_readFramebuffer;
             case GL_RENDERBUFFER_BINDING: return (int)s_boundRenderbuffer;
-            case GL_MAX_TEXTURE_SIZE: return 16384;
+            case GL_MAX_TEXTURE_SIZE: return MaxTextureSize;
+            case 0x851C: return MaxTextureSize;
+            case 0x8073: return 2048;   // GL_MAX_3D_TEXTURE_SIZE
+            case 0x88FF: return 512;    // GL_MAX_ARRAY_TEXTURE_LAYERS
+            case 0x84E8: return MaxTextureSize; // GL_MAX_RENDERBUFFER_SIZE
             case GL_MAX_VERTEX_ATTRIBS: return MaxAttribs;
             case GL_MAX_TEXTURE_IMAGE_UNITS: return MaxTextureUnits;
+            case 0x8B4D: return MaxTextureUnits * 2; // GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS
+            case 0x8B4C: return MaxTextureUnits;     // GL_MAX_VERTEX_TEXTURE_IMAGE_UNITS
+            case 0x8CDF: return 8;      // GL_MAX_COLOR_ATTACHMENTS
+            case 0x8824: return 8;      // GL_MAX_DRAW_BUFFERS
+            case 0x8D57: return 4;      // GL_MAX_SAMPLES
+            case 0x8A34: return 256;    // GL_UNIFORM_BUFFER_OFFSET_ALIGNMENT
+            case 0x8A30: return 65536;  // GL_MAX_UNIFORM_BLOCK_SIZE
+            case 0x8A2F: return MaxUniformBufferBindings; // GL_MAX_UNIFORM_BUFFER_BINDINGS
+            case 0x8A2E: return 72;     // GL_MAX_COMBINED_UNIFORM_BLOCKS
+            case 0x8A2B: return 12;     // GL_MAX_VERTEX_UNIFORM_BLOCKS
+            case 0x8A2D: return 12;     // GL_MAX_FRAGMENT_UNIFORM_BLOCKS
+            case 0x8B4A: return 4096;   // GL_MAX_VERTEX_UNIFORM_COMPONENTS
+            case 0x8B49: return 4096;   // GL_MAX_FRAGMENT_UNIFORM_COMPONENTS
+            case 0x8DFB: return 1024;   // GL_MAX_VERTEX_UNIFORM_VECTORS
+            case 0x8DFD: return 1024;   // GL_MAX_FRAGMENT_UNIFORM_VECTORS
+            case 0x80E8: return 16384;  // GL_MAX_ELEMENTS_VERTICES
+            case 0x80E9: return 32768;  // GL_MAX_ELEMENTS_INDICES
+            case 0x82E8: return 256;    // GL_MAX_LABEL_LENGTH
+            case 0x9143: return 1024;   // GL_MAX_DEBUG_MESSAGE_LENGTH
+            case 0x9144: return 1024;   // GL_MAX_DEBUG_LOGGED_MESSAGES
+            case 0x826B: return 64;     // GL_MAX_DEBUG_GROUP_STACK_DEPTH
+            case 0x80A9: return 0;      // GL_SAMPLES
+            case 0x80A8: return 0;      // GL_SAMPLE_BUFFERS
+            case 0x90DD: return 8;      // GL_MAX_SHADER_STORAGE_BUFFER_BINDINGS
+            case 0x90DE: return 64;     // GL_MAX_SHADER_STORAGE_BLOCK_SIZE
+            case 0x8F39: return 8;      // GL_MAX_COMBINED_IMAGE_UNITS_AND_FRAGMENT_OUTPUTS
+            case 0x8B4F: return 16;     // GL_MAX_GEOMETRY_TEXTURE_IMAGE_UNITS
+            case 0x9111: return 0;      // GL_MAX_SERVER_WAIT_TIMEOUT（int 查询这里给 0）
             case GL_MAJOR_VERSION: return Persona.Major;
             case GL_MINOR_VERSION: return Persona.Minor;
             case GL_NUM_EXTENSIONS: return Persona.Extensions.Length;
             case GL_CONTEXT_PROFILE_MASK: return (int)(Persona.CoreProfile ? GL_CONTEXT_CORE_PROFILE_BIT : GL_CONTEXT_COMPATIBILITY_PROFILE_BIT);
             case GL_DEPTH_CLEAR_VALUE: return (int)s_clearDepth;
+            case 0x0B91: return s_clearStencil;
+            case 0x0B98: return unchecked((int)0xFFFFFFFF);
+            case 0x8CA0: return unchecked((int)0xFFFFFFFF);
+            case 0x0B92: return 0x0207; // GL_ALWAYS
+            case 0x8800: return 0x0207;
+            case 0x0B97: case 0x8CA3: return 0;
+            case 0x0B93: case 0x8CA4: return 0x7FFFFFFF;
+            case 0x0B94: case 0x0B95: case 0x0B96: return 0x1E00; // GL_KEEP
+            case 0x8801: case 0x8802: case 0x8803: return 0x1E00;
+            case 0x0CF5: case 0x0D05: return 4;
+            case 0x0CF2: case 0x0CF3: case 0x0CF4: return 0;
+            case 0x0D02: case 0x0D03: case 0x0D04: return 0;
+            case 0x84E0: return 0x84E0 + s_activeTextureUnit;
+            case 0x0B74: return (int)s_depthFunc;
+            case 0x0B45: return (int)s_cullFace;
+            case 0x0B46: return (int)s_frontFace;
+            case 0x80C9: return (int)s_blendSrcRgb;
+            case 0x80C8: return (int)s_blendDstRgb;
+            case 0x80CB: return (int)s_blendSrcAlpha;
+            case 0x80CA: return (int)s_blendDstAlpha;
             default: SetError(GL_INVALID_ENUM); return 0;
         }
     }
 
-    /// <summary>四分量查询（GL_VIEWPORT / GL_SCISSOR_BOX / GL_COLOR_CLEAR_VALUE ...）。</summary>
+    /// <summary>多分量查询（GL_VIEWPORT / 0x0C10 / GL_COLOR_WRITEMASK / GL_MAX_VIEWPORT_DIMS ...）。</summary>
     public static void glGetIntegerv(uint pname, Span<int> data)
     {
         switch (pname)
@@ -610,11 +725,25 @@ public static partial class GL
             case GL_VIEWPORT:
                 for (int i = 0; i < 4 && i < data.Length; i++) data[i] = s_viewport[i];
                 return;
+            case 0x0C10:
+                for (int i = 0; i < 4 && i < data.Length; i++) data[i] = s_scissor[i];
+                return;
+            case 0x0C23: // GL_COLOR_WRITEMASK
+                for (int i = 0; i < 4 && i < data.Length; i++) data[i] = s_colorMask[i] ? 1 : 0;
+                return;
+            case 0x0D3A: // GL_MAX_VIEWPORT_DIMS
+                if (data.Length > 0) data[0] = MaxTextureSize;
+                if (data.Length > 1) data[1] = MaxTextureSize;
+                return;
+            case 0x0B40: // GL_POLYGON_MODE
+                if (data.Length > 0) data[0] = 0x1B02; // GL_FILL
+                if (data.Length > 1) data[1] = 0x1B02;
+                return;
             case GL_COLOR_CLEAR_VALUE:
                 for (int i = 0; i < 4 && i < data.Length; i++) data[i] = (int)(s_clearColor[i] * int.MaxValue);
                 return;
             default:
-                if (data.Length > 0) data[0] = glGetIntegerv(pname);
+                if (data.Length > 0) { data[0] = glGetIntegerv(pname); for (int i = 1; i < data.Length; i++) data[i] = 0; }
                 return;
         }
     }
@@ -629,13 +758,42 @@ public static partial class GL
             case GL_DEPTH_CLEAR_VALUE:
                 if (data.Length > 0) data[0] = (float)s_clearDepth;
                 return;
+            case 0x0B70: // GL_DEPTH_RANGE
+                if (data.Length > 0) data[0] = s_depthNear;
+                if (data.Length > 1) data[1] = s_depthFar;
+                return;
+            case 0x84FD: // GL_MAX_TEXTURE_LOD_BIAS
+                if (data.Length > 0) data[0] = 15f;
+                return;
+            case 0x846D: // GL_ALIASED_POINT_SIZE_RANGE
+            case 0x846E: // GL_ALIASED_LINE_WIDTH_RANGE
+                if (data.Length > 0) data[0] = 1f;
+                if (data.Length > 1) data[1] = 1f;
+                return;
             default:
                 SetError(GL_INVALID_ENUM);
                 return;
         }
     }
 
-    public static void glPixelStorei(uint pname, int param) { }
+    public static void glPixelStorei(uint pname, int param)
+    {
+        switch (pname)
+        {
+            case 0x0CF5: s_unpackAlignment = param is >= 1 and <= 8 ? param : 4; break;      // GL_UNPACK_ALIGNMENT
+            case 0x0CF2: s_unpackRowLength = Math.Max(0, param); break;                       // GL_UNPACK_ROW_LENGTH
+            case 0x0CF3: s_unpackSkipRows = Math.Max(0, param); break;                        // GL_UNPACK_SKIP_ROWS
+            case 0x0CF4: s_unpackSkipPixels = Math.Max(0, param); break;                      // GL_UNPACK_SKIP_PIXELS
+            case 0x0CF0: case 0x0CF1: break;                                                  // SWAP_BYTES / LSB_FIRST：不支持，忽略
+            case 0x0D05: s_packAlignment = param is >= 1 and <= 8 ? param : 4; break;        // GL_PACK_ALIGNMENT
+            case 0x0D02: s_packRowLength = Math.Max(0, param); break;                         // GL_PACK_ROW_LENGTH
+            case 0x0D03: s_packSkipRows = Math.Max(0, param); break;                          // GL_PACK_SKIP_ROWS
+            case 0x0D04: s_packSkipPixels = Math.Max(0, param); break;                        // GL_PACK_SKIP_PIXELS
+            case 0x0D00: case 0x0D01: break;                                                  // PACK_SWAP_BYTES / PACK_LSB_FIRST
+            case 0x806D: case 0x806E: case 0x806F: break;                                     // 3D 纹理 SKIP_IMAGES/IMAGE_HEIGHT/ROW_LENGTH
+            default: SetError(GL_INVALID_ENUM); break;
+        }
+    }
 
     // ---------------------------------------------------------------- 缓冲对象
 
@@ -659,6 +817,8 @@ public static partial class GL
             if (s_boundPixelPackBuffer == id) s_boundPixelPackBuffer = 0;
             if (s_boundPixelUnpackBuffer == id) s_boundPixelUnpackBuffer = 0;
             if (s_boundUniformBuffer == id) s_boundUniformBuffer = 0;
+            foreach (var kv in s_otherBufferBindings.Where(kv => kv.Value == id).Select(kv => kv.Key).ToArray())
+                s_otherBufferBindings[kv] = 0;
             for (int i = 0; i < s_uniformBufferBindings.Length; i++)
                 if (s_uniformBufferBindings[i] == id) s_uniformBufferBindings[i] = 0;
             if (CurrentVao.ElementBuffer == id) CurrentVao.ElementBuffer = 0;
@@ -682,7 +842,14 @@ public static partial class GL
             case GL_UNIFORM_BUFFER: s_boundUniformBuffer = buffer; break;
             case GL_COPY_READ_BUFFER:
             case GL_COPY_WRITE_BUFFER:
-                // 与 ARRAY_BUFFER 共享绑定点：软件实现里拷贝直接按 id 取对象，这里只记录。
+            case GL_DRAW_INDIRECT_BUFFER:
+            case GL_TRANSFORM_FEEDBACK_BUFFER:
+            case GL_SHADER_STORAGE_BUFFER:
+            case GL_DISPATCH_INDIRECT_BUFFER:
+            case GL_ATOMIC_COUNTER_BUFFER:
+            case GL_PARAMETER_BUFFER:
+            case GL_QUERY_BUFFER:
+                s_otherBufferBindings[target] = buffer;
                 break;
             default:
                 SetError(GL_INVALID_ENUM);
@@ -735,7 +902,7 @@ public static partial class GL
         GL_PIXEL_PACK_BUFFER => s_buffers.GetValueOrDefault(s_boundPixelPackBuffer),
         GL_PIXEL_UNPACK_BUFFER => s_buffers.GetValueOrDefault(s_boundPixelUnpackBuffer),
         GL_UNIFORM_BUFFER => s_buffers.GetValueOrDefault(s_boundUniformBuffer),
-        _ => null,
+        _ => s_otherBufferBindings.TryGetValue(target, out var other) ? s_buffers.GetValueOrDefault(other) : null,
     };
 
     // ---------------------------------------------------------------- 顶点数组对象
@@ -837,50 +1004,110 @@ public static partial class GL
         s_activeTextureUnit = (int)(texture - GL_TEXTURE0);
     }
 
+    internal static uint NormalizeTexTarget(uint target) =>
+        target is >= GL_TEXTURE_CUBE_MAP_POSITIVE_X and <= GL_TEXTURE_CUBE_MAP_NEGATIVE_Z ? GL_TEXTURE_CUBE_MAP : target;
+
+    private static bool IsBindableTextureTarget(uint target) =>
+        target is GL_TEXTURE_2D or GL_TEXTURE_CUBE_MAP or GL_TEXTURE_2D_ARRAY or GL_TEXTURE_3D;
+
     public static void glBindTexture(uint target, uint texture)
     {
         EnsureInitialized();
-        if (target != GL_TEXTURE_2D) { SetError(GL_INVALID_ENUM); return; }
+        if (!IsBindableTextureTarget(target)) { SetError(GL_INVALID_ENUM); return; }
         if (texture != 0 && !s_textures.ContainsKey(texture)) { SetError(GL_INVALID_OPERATION); return; }
         s_boundTextures[s_activeTextureUnit] = texture;
-        s_textureUnits[s_activeTextureUnit] = s_textures.GetValueOrDefault(texture)!;
+        var tex = s_textures.GetValueOrDefault(texture);
+        if (tex is not null) tex.Target = target;
+        s_textureUnits[s_activeTextureUnit] = tex!;
     }
 
-    private static TextureObject? BoundTexture(uint target) =>
-        target == GL_TEXTURE_2D ? s_textures.GetValueOrDefault(s_boundTextures[s_activeTextureUnit]) : null;
+    private static TextureObject? BoundTexture(uint target)
+    {
+        uint norm = NormalizeTexTarget(target);
+        var tex = s_textureUnits[s_activeTextureUnit];
+        if (tex is null) return null;
+        return tex.Target == norm ? tex : null;
+    }
+
+    private static int SrcChannels(uint format) => format == GL_RED ? 1 : format == GL_RGB ? 3 : 4;
+
+    /// <summary>按当前 GL_UNPACK_* 像素存储状态计算源数据的行跨距（字节），含行长度与对齐。</summary>
+    internal static int UnpackRowStrideBytes(int width, int srcCh)
+    {
+        int rowLen = s_unpackRowLength > 0 ? s_unpackRowLength : width;
+        int align = s_unpackAlignment is >= 1 and <= 8 ? s_unpackAlignment : 4;
+        return (rowLen * srcCh + align - 1) / align * align;
+    }
+
+    /// <summary>按 GL_UNPACK_SKIP_* / ROW_LENGTH / ALIGNMENT 读取源像素，写入 dst 的 (dstX,dstY) 起、行宽 dstRowWidth 的 RGBA8 区域。</summary>
+    private static void WriteTexturePixels(byte[] dst, ReadOnlySpan<byte> pixels, uint format, int width, int height, int dstX = 0, int dstY = 0, int dstRowWidth = 0)
+    {
+        if (pixels.Length == 0 || width <= 0 || height <= 0) return;
+        int srcCh = SrcChannels(format);
+        int stride = UnpackRowStrideBytes(width, srcCh);
+        long baseOff = (long)s_unpackSkipRows * stride + (long)s_unpackSkipPixels * srcCh;
+        long need = baseOff + (long)(height - 1) * stride + (long)width * srcCh;
+        if (need > pixels.Length) { SetError(GL_INVALID_VALUE); return; }
+        if (dstRowWidth <= 0) dstRowWidth = width;
+        bool tight = srcCh == 4 && s_unpackRowLength == 0 && s_unpackSkipRows == 0 && s_unpackSkipPixels == 0
+            && dstX == 0 && dstY == 0 && dstRowWidth == width && dst.Length >= need;
+        if (tight) { pixels[..(int)need].CopyTo(dst); return; }
+        for (int y = 0; y < height; y++)
+        {
+            int si = (int)(baseOff + (long)y * stride);
+            int di = ((dstY + y) * dstRowWidth + dstX) * 4;
+            for (int x = 0; x < width; x++, si += srcCh, di += 4)
+            {
+                byte r = pixels[si];
+                if (srcCh >= 3)
+                {
+                    dst[di] = r; dst[di + 1] = pixels[si + 1]; dst[di + 2] = pixels[si + 2];
+                    dst[di + 3] = srcCh == 4 ? pixels[si + 3] : (byte)255;
+                }
+                else { dst[di] = r; dst[di + 1] = r; dst[di + 2] = r; dst[di + 3] = 255; }
+            }
+        }
+    }
 
     public static void glTexImage2D(uint target, int level, int internalformat, int width, int height, int border, uint format, uint type, ReadOnlySpan<byte> pixels)
     {
+        bool cubeFace = target is >= GL_TEXTURE_CUBE_MAP_POSITIVE_X and <= GL_TEXTURE_CUBE_MAP_NEGATIVE_Z;
         var tex = BoundTexture(target);
         if (tex is null) { SetError(GL_INVALID_OPERATION); return; }
-        if (level != 0 || border != 0 || width <= 0 || height <= 0) { SetError(GL_INVALID_VALUE); return; }
-        if (internalformat != (int)GL_RGBA8 || format != GL_RGBA || type != GL_UNSIGNED_BYTE)
+        if (level < 0 || border != 0 || width <= 0 || height <= 0) { SetError(GL_INVALID_VALUE); return; }
+        if (width > MaxTextureSize || height > MaxTextureSize) { SetError(GL_INVALID_VALUE); return; } // 超过 GL_MAX_TEXTURE_SIZE（MC 的纹理尺寸探测靠这个报错）
+        if (level != 0) return; // 软件采样只用 level 0；mipmap 各级上传接受但忽略
+        // 深度/模板纹理：软件光栅器按 RGBA8 占位存储（深度测试用帧缓冲自己的深度数组）
+        bool depthFormat = format is 0x1902 /*GL_DEPTH_COMPONENT*/ or 0x84F9 /*GL_DEPTH_STENCIL*/
+            || internalformat is 0x1902 or 0x81A5 or 0x81A6 or 0x8CAC or 0x84F9 or 0x88F0;
+        if (!depthFormat && (internalformat is not ((int)GL_R8 or (int)GL_RGBA8) || type != GL_UNSIGNED_BYTE || (format != GL_RGBA && format != GL_RED && format != GL_RGB)))
+        { SetError(GL_INVALID_ENUM); return; }
+        long need64 = (long)width * height * 4;
+        if (!cubeFace && pixels.Length == 0 && need64 > 16 * 1024 * 1024)
         {
-            // 当前软件实现只支持 RGBA8 存储
-            if (internalformat is not ((int)GL_R8 or (int)GL_RGBA8) || type != GL_UNSIGNED_BYTE || (format != GL_RGBA && format != GL_RED && format != GL_RGB))
-            { SetError(GL_INVALID_ENUM); return; }
+            // 只声明存储、没给像素的大纹理（例如 MC 探测尺寸用的空纹理）：不真的分配内存
+            tex.Width = width; tex.Height = height; tex.InternalFormat = GL_RGBA8;
+            tex.Pixels = [];
+            return;
         }
-        int need = width * height * 4;
-        if (tex.Pixels.Length != need) tex.Pixels = new byte[need];
-        tex.Width = width; tex.Height = height; tex.InternalFormat = GL_RGBA8;
-
-        if (format == GL_RGBA && pixels.Length >= need)
+        int need = need64 > int.MaxValue ? 0 : (int)need64;
+        tex.Width = width; tex.Height = height; tex.InternalFormat = depthFormat ? (uint)internalformat : GL_RGBA8;
+        if (cubeFace)
         {
-            pixels[..need].CopyTo(tex.Pixels);
-        }
-        else if (pixels.Length > 0)
-        {
-            int srcCh = format == GL_RED ? 1 : format == GL_RGB ? 3 : 4;
-            if (pixels.Length < width * height * srcCh) { SetError(GL_INVALID_VALUE); return; }
-            for (int i = 0; i < width * height; i++)
+            int face = (int)(target - GL_TEXTURE_CUBE_MAP_POSITIVE_X);
+            tex.Faces ??= new byte[6][];
+            if (tex.Faces[face] is null || tex.Faces[face].Length != need) tex.Faces[face] = new byte[need];
+            if (face == 0 || tex.Pixels.Length != need)
             {
-                byte r = pixels[i * srcCh];
-                byte g = srcCh >= 3 ? pixels[i * srcCh + 1] : r;
-                byte b = srcCh >= 3 ? pixels[i * srcCh + 2] : r;
-                byte a = srcCh == 4 ? pixels[i * srcCh + 3] : (byte)255;
-                tex.Pixels[i * 4] = r; tex.Pixels[i * 4 + 1] = g; tex.Pixels[i * 4 + 2] = b; tex.Pixels[i * 4 + 3] = a;
+                tex.Faces[0] ??= new byte[need];
+                tex.Pixels = tex.Faces[0];
             }
+            if (!depthFormat && pixels.Length > 0) WriteTexturePixels(tex.Faces[face], pixels, format, width, height);
+            return;
         }
+        tex.Faces = null;
+        if (tex.Pixels.Length != need) tex.Pixels = new byte[need];
+        if (!depthFormat && pixels.Length > 0) WriteTexturePixels(tex.Pixels, pixels, format, width, height);
     }
 
     public static void glTexImage2D(uint target, int level, int internalformat, int width, int height, int border, uint format, uint type)
@@ -891,28 +1118,53 @@ public static partial class GL
         var tex = BoundTexture(target);
         if (tex is null) { SetError(GL_INVALID_OPERATION); return; }
         if (levels < 1 || width <= 0 || height <= 0) { SetError(GL_INVALID_VALUE); return; }
+        if (width > MaxTextureSize || height > MaxTextureSize) { SetError(GL_INVALID_VALUE); return; }
+        bool isCube = NormalizeTexTarget(target) == GL_TEXTURE_CUBE_MAP;
+        if (internalformat is 0x1902 or 0x81A5 or 0x81A6 or 0x8CAC or 0x84F9 or 0x88F0 or 0x140B /*GL_HALF_FLOAT*/)
+        {
+            tex.Width = width; tex.Height = height; tex.InternalFormat = internalformat;
+            tex.Pixels = (long)width * height * 4 <= 16 * 1024 * 1024 ? new byte[width * height * 4] : [];
+            return;
+        }
         tex.Width = width; tex.Height = height; tex.InternalFormat = GL_RGBA8;
-        tex.Pixels = new byte[width * height * 4];
+        bool small = (long)width * height * 4 <= 16 * 1024 * 1024;
+        if (isCube)
+        {
+            tex.Faces = new byte[6][];
+            for (int i = 0; i < 6; i++) tex.Faces[i] = small ? new byte[width * height * 4] : [];
+            tex.Pixels = tex.Faces[0];
+            return;
+        }
+        tex.Faces = null;
+        tex.Pixels = small ? new byte[width * height * 4] : [];
     }
 
     public static void glTexSubImage2D(uint target, int level, int xoffset, int yoffset, int width, int height, uint format, uint type, ReadOnlySpan<byte> pixels)
     {
         var tex = BoundTexture(target);
         if (tex is null) { SetError(GL_INVALID_OPERATION); return; }
-        if (!tex.Allocated || level != 0) { SetError(GL_INVALID_OPERATION); return; }
+        if (level != 0) return; // 软件采样只用 level 0；mipmap 各级更新接受但忽略
+        int face = target is >= GL_TEXTURE_CUBE_MAP_POSITIVE_X and <= GL_TEXTURE_CUBE_MAP_NEGATIVE_Z ? (int)(target - GL_TEXTURE_CUBE_MAP_POSITIVE_X) : -1;
+        int full = tex.Width * tex.Height * 4;
+        byte[]? store;
+        if (face >= 0)
+        {
+            tex.Faces ??= new byte[6][];
+            if (tex.Faces[face] is null || tex.Faces[face].Length != full) tex.Faces[face] = new byte[full];
+            tex.Faces[0] ??= new byte[full];
+            if (face == 0) tex.Pixels = tex.Faces[0];
+            store = tex.Faces[face];
+        }
+        else
+        {
+            if (tex.Pixels.Length != full) tex.Pixels = new byte[full];
+            store = tex.Pixels;
+        }
+        if (tex.Width <= 0 || tex.Height <= 0) { SetError(GL_INVALID_OPERATION); return; }
         if (xoffset < 0 || yoffset < 0 || width < 0 || height < 0 || xoffset + width > tex.Width || yoffset + height > tex.Height)
         { SetError(GL_INVALID_VALUE); return; }
-        int srcCh = format == GL_RED ? 1 : format == GL_RGB ? 3 : 4;
-        if (pixels.Length < width * height * srcCh) { SetError(GL_INVALID_VALUE); return; }
-        for (int y = 0; y < height; y++)
-        for (int x = 0; x < width; x++)
-        {
-            int si = (y * width + x) * srcCh;
-            int di = ((y + yoffset) * tex.Width + (x + xoffset)) * 4;
-            byte r = pixels[si], g = srcCh >= 3 ? pixels[si + 1] : r, b = srcCh >= 3 ? pixels[si + 2] : r;
-            byte a = srcCh == 4 ? pixels[si + 3] : (byte)255;
-            tex.Pixels[di] = r; tex.Pixels[di + 1] = g; tex.Pixels[di + 2] = b; tex.Pixels[di + 3] = a;
-        }
+        if (width == 0 || height == 0) return;
+        WriteTexturePixels(store, pixels, format, width, height, xoffset, yoffset, tex.Width);
     }
 
     public static void glTexParameteri(uint target, uint pname, int param)
@@ -925,6 +1177,22 @@ public static partial class GL
             case GL_TEXTURE_MAG_FILTER: tex.MagFilter = (uint)param; break;
             case GL_TEXTURE_WRAP_S: tex.WrapS = (uint)param; break;
             case GL_TEXTURE_WRAP_T: tex.WrapT = (uint)param; break;
+            // 合法的纹理参数：软件采样只实现最近邻/线性与 clamp/repeat，其余记录后忽略
+            case 0x8072: // GL_TEXTURE_WRAP_R
+            case 0x813A: // GL_TEXTURE_MIN_LOD
+            case 0x813B: // GL_TEXTURE_MAX_LOD
+            case 0x813C: // GL_TEXTURE_BASE_LEVEL
+            case 0x813D: // GL_TEXTURE_MAX_LEVEL
+            case 0x8501: // GL_TEXTURE_LOD_BIAS
+            case 0x884C: // GL_TEXTURE_COMPARE_MODE
+            case 0x884D: // GL_TEXTURE_COMPARE_FUNC
+            case 0x8E46: // GL_TEXTURE_SWIZZLE_RGBA
+            case 0x84FE: // GL_TEXTURE_MAX_ANISOTROPY_EXT
+            case 0x90EA: // GL_DEPTH_STENCIL_TEXTURE_MODE
+            case 0x8191: // GL_GENERATE_MIPMAP
+            case 0x8B9A: // GL_TEXTURE_VIEW_MIN_LEVEL
+            case 0x8B9B: // GL_TEXTURE_VIEW_NUM_LEVELS
+                break;
             default: SetError(GL_INVALID_ENUM); break;
         }
     }

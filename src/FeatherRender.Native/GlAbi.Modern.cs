@@ -272,8 +272,8 @@ public static unsafe partial class GlAbi
     }
 
     public static void glDrawElementsBaseVertex(uint mode, int count, uint type, void* indices, int basevertex)
-        => GL.glDrawElements(mode, count, type, (nint)indices); // baseVertex 忽略：软件实现按原始索引取数
+        => GL.glDrawElementsBaseVertex(mode, count, type, (nint)indices, basevertex);
 
     public static void glDrawElementsInstancedBaseVertex(uint mode, int count, uint type, void* indices, int instancecount, int basevertex)
-        => GL.glDrawElementsInstanced(mode, count, type, (nint)indices, instancecount);
+        => GL.glDrawElementsInstancedBaseVertex(mode, count, type, (nint)indices, instancecount, basevertex);
 }

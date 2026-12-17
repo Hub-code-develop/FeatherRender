@@ -136,10 +136,22 @@ public static partial class GL
         Draw(mode, 0, count, offset, type, instancecount, indexed: true);
     }
 
+    public static void glDrawElementsBaseVertex(uint mode, int count, uint type, nint offset, int baseVertex)
+    {
+        if (count < 0) { SetError(GL_INVALID_VALUE); return; }
+        Draw(mode, 0, count, offset, type, 1, indexed: true, baseVertex);
+    }
+
+    public static void glDrawElementsInstancedBaseVertex(uint mode, int count, uint type, nint offset, int instancecount, int baseVertex)
+    {
+        if (count < 0 || instancecount < 0) { SetError(GL_INVALID_VALUE); return; }
+        Draw(mode, 0, count, offset, type, instancecount, indexed: true, baseVertex);
+    }
+
     public static void glDrawRangeElements(uint mode, uint start, uint end, int count, uint type, nint offset)
         => glDrawElements(mode, count, type, offset);
 
-    private static void Draw(uint mode, int first, int count, nint indexOffset, uint indexType, int instanceCount, bool indexed)
+    private static void Draw(uint mode, int first, int count, nint indexOffset, uint indexType, int instanceCount, bool indexed, int baseVertex = 0)
     {
         EnsureInitialized();
         if (mode is not (GL_TRIANGLES or GL_TRIANGLE_STRIP or GL_TRIANGLE_FAN))
@@ -159,6 +171,6 @@ public static partial class GL
         var fb = CurrentDrawFramebuffer;
         if (!FramebufferIsComplete(fb)) { SetError(GL_INVALID_FRAMEBUFFER_OPERATION); return; }
 
-        Rasterizer.Draw(mode, first, count, indexOffset, indexType, instanceCount, indexed, data, fb, CurrentVao);
+        Rasterizer.Draw(mode, first, count, indexOffset, indexType, instanceCount, indexed, data, fb, CurrentVao, baseVertex);
     }
 }

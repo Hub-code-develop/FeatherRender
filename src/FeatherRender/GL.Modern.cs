@@ -345,10 +345,19 @@ public static unsafe partial class GL
         if (target != GL_UNIFORM_BUFFER || index >= MaxUniformBufferBindings) { SetError(GL_INVALID_ENUM); return; }
         if (buffer != 0 && !s_buffers.ContainsKey(buffer)) { SetError(GL_INVALID_OPERATION); return; }
         s_uniformBufferBindings[(int)index] = buffer;
+        s_uniformBufferOffsets[(int)index] = 0;
+        s_uniformBufferSizes[(int)index] = buffer != 0 && s_buffers.TryGetValue(buffer, out var b) ? b.Data.Length : 0;
     }
 
     public static void glBindBufferRange(uint target, uint index, uint buffer, nint offset, nint size)
-        => glBindBufferBase(target, index, buffer); // 软件实现从 buffer 起始处读取，range 视为 0..size
+    {
+        if (target != GL_UNIFORM_BUFFER || index >= MaxUniformBufferBindings) { SetError(GL_INVALID_ENUM); return; }
+        if (buffer != 0 && !s_buffers.ContainsKey(buffer)) { SetError(GL_INVALID_OPERATION); return; }
+        if (offset < 0 || size < 0) { SetError(GL_INVALID_VALUE); return; }
+        s_uniformBufferBindings[(int)index] = buffer;
+        s_uniformBufferOffsets[(int)index] = buffer == 0 ? 0 : offset;
+        s_uniformBufferSizes[(int)index] = buffer == 0 ? 0 : size;
+    }
 
     public static int glGetUniformIndex(uint program, string name)
         => s_programs.TryGetValue(program, out var p) && p.Data is not null &&

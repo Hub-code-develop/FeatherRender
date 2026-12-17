@@ -156,7 +156,13 @@ public static unsafe partial class GlAbi
         int channels = format switch { GL_RED => 1, GL_RG => 2, GL_RGB => 3, GL_RGBA => 4, _ => 0 };
         int bpp = type switch { GL_UNSIGNED_BYTE => 1, GL_UNSIGNED_SHORT => 2, GL_FLOAT => 4, GL_UNSIGNED_INT => 4, _ => 0 };
         if (channels == 0 || bpp == 0 || width <= 0 || height <= 0) return 0;
-        return checked(width * height * channels * bpp);
+        // 依据 GL_UNPACK_* 像素存储状态估算从基址到最后一个被读像素的字节数（行跨距含 ROW_LENGTH 与 ALIGNMENT，另加 SKIP_ROWS/SKIP_PIXELS 偏移）
+        int elem = channels * bpp;
+        int rowLen = GL.UnpackRowLength > 0 ? GL.UnpackRowLength : width;
+        int align = GL.UnpackAlignment is >= 1 and <= 8 ? GL.UnpackAlignment : 4;
+        long rowStride = ((long)rowLen * elem + align - 1) / align * align;
+        long bytes = (long)(GL.UnpackSkipRows + height - 1) * rowStride + (long)(GL.UnpackSkipPixels + width) * elem;
+        return bytes > int.MaxValue ? 0 : (int)bytes;
     }
 
     public static void glTexImage2D(uint target, int level, int internalformat, int width, int height, int border, uint format, uint type, void* pixels)

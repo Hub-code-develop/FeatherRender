@@ -169,6 +169,41 @@ bash tools/hijack/run.sh
 限制：替身签名按 JNI 桥的 C 风格写（`GLboolean→byte`、指针→`long`）；真实 LWJGL 的 `CharSequence…` / `FloatBuffer` 重载
 需要在重写器里加一张签名映射表（签名对不上的调用现在会原样保留，不会误伤）。.NET IL 等其他字节码平台的改写同理可加。
 
+## 假 GLFW：让原版 Minecraft 真正跑起来
+
+上面那层假 `libGL` 只解决了「GL 调用」，但 LWJGL 还要通过 GLFW 建窗口、收输入、拿函数指针。本轮把这块也补上了——
+`src/FeatherRender.Glfw/` 编译成一个**标准 GLFW 3.4 C ABI 的假 `libglfw.dylib`**，里面内置的正是 FeatherRender 的 GL 核心：
+
+```bash
+~/dotnet11x64/dotnet publish src/FeatherRender.Glfw/FeatherRender.Glfw.csproj -c Release -r osx-arm64
+# → bin/Release/net10.0/osx-arm64/publish/libglfw.dylib（导出 127 个 glfw* + 全部 gl*）
+
+# 用假 GLFW 覆盖 LWJGL 的 natives，启动原版 MC 1.21.8：
+python3 tools/mc_launch/launch.py --width 640 --height 360 --backend headless --scale 1.0 \
+    --seconds 12 --dump-dir artifacts/mc/frames --dump-frames 120,140 --disguise opengl-4.6
+```
+
+`tools/mc_launch/launch.py` 从版本 JSON 组 classpath、只解 arm64 的 LWJGL natives，用假库替换真 `libglfw.dylib`，
+再加 `-Dorg.lwjgl.opengl.libname=<natives>/libglfw.dylib`（macOS 上 LWJGL 默认从系统 OpenGL.framework 加载 GL，
+必须把 libname 指到假库，GL 调用与窗口/呈现才会共享同一份核心状态）。`--disguise` 走的是 `FR_RENDERER` 环境变量。
+
+**结果**：原版 MC 标题界面完整渲染——全景立方体天空盒 + 「MINECRAFT / JAVA EDITION」徽标 + 随机 splash +
+Singleplayer / Multiplayer / Minecraft Realms / Options / Quit Game 全部按钮文字、版本号与版权行；
+`glfwTerminate` 时 stub 调用 **0 次**、进程退出码 **0**。`tests/GlfwHarness/run.sh` 用纯 C 宿主 `dlopen`
+验证假 GLFW 的 22 项 GLFW 3 语义全部通过。
+
+为让原版 MC 跑通，渲染核心补了几处真实 GL 语义（都是「补实现」而非 hack）：
+
+| 修复 | 为什么必须 |
+|---|---|
+| `glDrawElementsBaseVertex` / `InstancedBaseVertex` | MC 的 GUI draw 用 baseVertex（4/8/392…），忽略它则三角形全指向 VBO 前几个顶点，图标错位 |
+| `glBindBufferRange` 记录 UBO 的 offset/size | MC 用 ring buffer 分片绑 `DynamicTransforms` / `Projection` / `Fog`，丢 offset 则矩阵读到垃圾 |
+| `GL_UNPACK_*` / `GL_PACK_*` 像素存储状态 | MC 上传字形图集时设了 `UNPACK_ROW_LENGTH` / `SKIP_PIXELS`，不按跨距/偏移读则字形 alpha 全错位、文字消失 |
+| cube map / 深度纹理 / mipmap 各级 / 合法 TexParameter 放行 | MC 建全景天空盒、深度附件、字体 mipmap 时会用到，之前一律报 `GL_INVALID_*` |
+| COPY_READ/WRITE 等 buffer target 绑定表 | MC 上传缓冲先绑 `GL_COPY_WRITE_BUFFER` 再 `glBufferData`，不记录则 `INVALID_OPERATION` |
+
+调试期用 `FR_GL_DEBUG=1` 可让 `SetError` 与未知 `glEnable` cap 打到 stderr（默认关闭，去重后最多 64 条）。
+
 ## 路线图
 
 - [ ] 真正的裁剪平面裁剪（现在 w ≤ 0 的三角形整片丢弃）
@@ -181,7 +216,7 @@ bash tools/hijack/run.sh
 - [x] 冒充 OpenGL：GLSL 已能编译全部原版着色器；导出面已扩到 GL 4.5 core + KHR_debug（DSA / UBO std140 回填 / sync / PBO / debug 回调），MC 的 113 个 GL 入口全部适配
 - [x] 不止 MC：渲染器伪装档案（`GL.Disguise` / `fr_gl_disguise` / `FR_RENDERER`）+ 多语言调用者（Python / Rust / Java）+ JVM 字节码劫持（`-javaagent`）
 - [ ] 劫持补齐：LWJGL 真实签名映射表（`CharSequence…` / `FloatBuffer` 重载）、.NET IL 改写
-- [ ] 冒充 OpenGL 下一步：假 GLFW（窗口 / 输入 / 上下文）与画面呈现 → 启动原版 MC
+- [x] 冒充 OpenGL 下一步：假 GLFW（窗口 / 输入 / 上下文）与画面呈现 → 原版 MC 1.21.8 标题界面完整渲染、stub 0、退出码 0
 
 ## 与 Byta 的关系
 

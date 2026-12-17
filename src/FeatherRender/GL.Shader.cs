@@ -134,7 +134,7 @@ public static unsafe partial class GL
             return;
         }
 
-        var data = new LinkedProgramData { Vertex = vs.Unit, Fragment = fs.Unit };
+        var data = new LinkedProgramData { Vertex = vs.Unit, Fragment = fs.Unit, VertexSource = vs.Source, FragmentSource = fs.Source, ProgramId = program };
 
         // 合并 uniform（同名必须同类型）
         var names = new List<string>();
@@ -377,11 +377,12 @@ public static unsafe partial class GL
             if (blk.BindingPoint < 0 || blk.BindingPoint >= s_uniformBufferBindings.Length) continue;
             uint id = s_uniformBufferBindings[blk.BindingPoint];
             if (id == 0 || !s_buffers.TryGetValue(id, out var buf)) continue;
+            int rangeBase = checked((int)s_uniformBufferOffsets[blk.BindingPoint]);
             for (int i = 0; i < blk.UniformIndices.Length; i++)
             {
                 int loc = blk.UniformIndices[i];
                 if (loc < 0 || loc >= data.UniformTypes.Length) continue;
-                var v = ReadBlockValue(buf.Data, blk.Offsets[i], data.UniformTypes[loc]);
+                var v = ReadBlockValue(buf.Data, rangeBase + blk.Offsets[i], data.UniformTypes[loc]);
                 int vi = data.VertexUniformMap[loc], fi = data.FragmentUniformMap[loc];
                 if (vi >= 0) data.VertexUniformValues[vi] = v;
                 if (fi >= 0) data.FragmentUniformValues[fi] = v;
