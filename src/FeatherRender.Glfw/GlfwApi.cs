@@ -228,8 +228,15 @@ public static unsafe partial class GlfwApi
         if (string.IsNullOrEmpty(b) || b == "auto")
             b = Environment.GetEnvironmentVariable("FR_GLFW_HEADLESS") == "1"
                 ? "headless"
-                : (OperatingSystem.IsMacOS() ? "cocoa" : "headless");
-        s_backend = b == "cocoa" && OperatingSystem.IsMacOS() && GlfwCocoa.TryInit() ? "cocoa" : "headless";
+                : "sdl"; // 默认走 SDL2 软件后端（跨平台可交互）；不可用时自动降级 headless
+        // sdl：跨平台、可交互、零 OGL（software renderer）。加载失败自动落回 headless。
+        // cocoa：保留作历史后端（单平台、仅呈现不交互），仅在显式指定时启用。
+        s_backend = b switch
+        {
+            "sdl" when GlfwSdl.TryInit() => "sdl",
+            "cocoa" when OperatingSystem.IsMacOS() && GlfwCocoa.TryInit() => "cocoa",
+            _ => "headless",
+        };
 
         // 虚拟显示器 / 视频模式 / 伽马表
         s_monitorArray = Marshal.AllocHGlobal(nint.Size);
@@ -295,6 +302,7 @@ public static unsafe partial class GlfwApi
     public static void glfwTerminate()
     {
         foreach (var w in s_windows.ToArray()) DestroyWindow(w);
+        if (s_backend == "sdl") GlfwSdl.Terminate();
         if (s_backend == "cocoa") GlfwCocoa.Terminate();
         s_inited = false;
         Console.WriteLine($"[FeatherRender.GLFW] glfwTerminate：共呈现 {s_frameCount} 帧，stub 调用 {StubCount} 次");
@@ -457,17 +465,24 @@ public static unsafe partial class GlfwApi
         GL.Initialize(w.FbWidth, w.FbHeight);
         s_current = w;
 
-        bool cocoaOk = false;
+        bool cocoaOk = false, sdlOk = false;
         if (s_backend == "cocoa") cocoaOk = GlfwCocoa.Create(w);
+        if (s_backend == "sdl")
+        {
+            sdlOk = GlfwSdl.Create(w);
+            if (!sdlOk) s_backend = "headless"; // 单窗口创建失败时降级
+        }
 
         int ctxMajor = w.Hints.GetValueOrDefault(GlfwC.GLFW_CONTEXT_VERSION_MAJOR, 1);
         int ctxMinor = w.Hints.GetValueOrDefault(GlfwC.GLFW_CONTEXT_VERSION_MINOR, 0);
-        Console.WriteLine($"[FeatherRender.GLFW] 创建窗口 {width}x{height}（帧缓冲 {w.FbWidth}x{w.FbHeight}，后端 {(cocoaOk ? "cocoa" : "headless")}，请求上下文 {ctxMajor}.{ctxMinor}，共享={share != 0}）");
+        string be = sdlOk ? "sdl" : cocoaOk ? "cocoa" : "headless";
+        Console.WriteLine($"[FeatherRender.GLFW] 创建窗口 {width}x{height}（帧缓冲 {w.FbWidth}x{w.FbHeight}，后端 {be}，请求上下文 {ctxMajor}.{ctxMinor}，共享={share != 0}）");
         return w.Handle;
     }
 
     static void DestroyWindow(WindowState w)
     {
+        GlfwSdl.Destroy(w.Handle);
         if (w.CocoaWindow != 0) GlfwCocoa.Destroy(w);
         if (!s_windows.Remove(w)) return;
         if (s_current == w) s_current = null;
@@ -545,6 +560,7 @@ public static unsafe partial class GlfwApi
         int fbh = Math.Max(1, (int)MathF.Round(height * s_scale));
         w.FbWidth = fbw; w.FbHeight = fbh;
         GL.ResizeDefaultFramebuffer(fbw, fbh);
+        if (s_backend == "sdl") GlfwSdl.SetSize(w, width, height);
         if (w.CocoaWindow != 0) GlfwCocoa.SetSize(w, width, height);
         InvokeSizeCallbacks(w);
     }
@@ -713,6 +729,7 @@ public static unsafe partial class GlfwApi
     public static void glfwPollEvents()
     {
         if (!s_inited) return;
+        if (s_backend == "sdl") GlfwSdl.PumpEvents();
         if (s_backend == "cocoa") GlfwCocoa.PumpEvents();
         foreach (var w in s_windows.ToArray())
         {
@@ -898,6 +915,7 @@ public static unsafe partial class GlfwApi
         Buffer.BlockCopy(s_frameScratch, 0, s_lastFrame, 0, need);
         s_lastFrameW = gw; s_lastFrameH = gh;
 
+        if (s_backend == "sdl") GlfwSdl.Present(w.Handle, s_frameScratch, gw, gh);
         if (w.CocoaWindow != 0) GlfwCocoa.Present(w, s_frameScratch, gw, gh);
         MaybeDumpFrame(s_frameScratch, gw, gh);
 
@@ -1041,6 +1059,8 @@ public static unsafe partial class GlfwApi
     internal static string Backend => s_backend;
     internal static int FrameCount => s_frameCount;
     internal static WindowState? CurrentWindow => s_current;
+    internal static float Scale => s_scale;
+    internal static IReadOnlyList<WindowState> Windows => s_windows;
 
     internal static void InjectKey(WindowState w, int key, int scancode, int action, int mods)
     {

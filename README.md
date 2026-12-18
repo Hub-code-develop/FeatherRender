@@ -204,6 +204,29 @@ Singleplayer / Multiplayer / Minecraft Realms / Options / Quit Game 全部按钮
 
 调试期用 `FR_GL_DEBUG=1` 可让 `SetError` 与未知 `glEnable` cap 打到 stderr（默认关闭，去重后最多 64 条）。
 
+### 交互后端：SDL2 software（零 OGL、跨平台、可点击）
+
+早期用 macOS Cocoa（`objc_msgSend` + AppKit）做窗口呈现，但那是**单平台死路**，而且只显示、收不到键鼠——
+看得见、点不动。现在换成 **SDL2 软件后端**（`src/FeatherRender.Glfw/GlfwSdl.cs`），三条硬约束一次满足：
+
+| 约束 | 怎么做 |
+|---|---|
+| **不用一点 OGL** | `SDL_CreateWindow` 不带 `SDL_WINDOW_OPENGL`（根本不建 GL context）；renderer 强制 `SDL_RENDERER_SOFTWARE`（实测 `name=software`，无 ACCELERATED）。像素仍 100% 由 FeatherRender 软件光栅器生成，SDL 只负责把 RGBA 帧 `UpdateTexture` + `RenderCopy` blit 到窗口 |
+| **跨平台** | SDL2 在 Win/Linux/macOS 都有；后端用 `NativeLibrary.TryLoad` 运行时按需加载，编译期零绑定。加载失败自动降级 headless，核心 `GL.dll` 依然零原生依赖 |
+| **可交互** | SDL 键鼠/窗口事件翻译成标准 GLFW 回调（`InjectKey`/`InjectMouseButton`/`InjectCursorPos`/`InjectScroll`），MC 注册的回调被真正触发——标题界面按钮能点 |
+
+```bash
+# 可交互启动（默认后端 auto 就优先 sdl；显式 --backend sdl 亦可）
+python3 tools/mc_launch/launch.py --backend sdl --width 960 --height 540 --scale 1.0 --timeout 900
+# 无 SDL2 环境 / CI：headless 仍然可用
+python3 tools/mc_launch/launch.py --backend headless --width 640 --height 360 --seconds 12
+```
+
+`tests/SdlInputHarness/run.sh` 用纯 C 宿主 `dlopen` 假库 + 系统 SDL2 的 `SDL_PushEvent` 推入键盘/鼠标/光标事件，
+验证它们被翻译成 GLFW 回调（key=`GLFW_KEY_A`/action=PRESS、左键=button 0、光标回调均触发）。系统无 SDL2 时该测试自动跳过。
+
+> 依赖边界：SDL2 是**可选宿主层**依赖，不是 FR 核心依赖。headless 后端、单元测试、`libGL` 冒充层全部不碰 SDL2。
+
 ## 路线图
 
 - [ ] 真正的裁剪平面裁剪（现在 w ≤ 0 的三角形整片丢弃）
@@ -211,7 +234,8 @@ Singleplayer / Multiplayer / Minecraft Realms / Options / Quit Game 全部按钮
 - [ ] GLSL：结构体、`switch`、带参数的宏、`gl_FragDepth`、`flat` 插值
 - [ ] 性能：从 AST 解释改到字节码 / 表达式编译（LINQ Expression 或 IL Emit），内循环用 `Vector128` 加速
 - [ ] 纹理：线性过滤、mipmap；渲染：点/线图元、模板缓冲、MSAA
-- [ ] 窗口系统后端（把 `glReadPixels` 的结果贴到窗口 / Blazor Canvas）
+- [x] 窗口系统后端：SDL2 software 后端（零 OGL 呈现 + 键鼠交互，跨平台；headless 保留作无窗口/CI 后端）
+- [ ] 其它呈现宿主：Blazor Canvas / 浏览器（把 `glReadPixels` 结果贴到 Web Canvas）
 - [ ] 打包成 NuGet：`FeatherRender`
 - [x] 冒充 OpenGL：GLSL 已能编译全部原版着色器；导出面已扩到 GL 4.5 core + KHR_debug（DSA / UBO std140 回填 / sync / PBO / debug 回调），MC 的 113 个 GL 入口全部适配
 - [x] 不止 MC：渲染器伪装档案（`GL.Disguise` / `fr_gl_disguise` / `FR_RENDERER`）+ 多语言调用者（Python / Rust / Java）+ JVM 字节码劫持（`-javaagent`）

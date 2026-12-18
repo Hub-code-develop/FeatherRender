@@ -55,7 +55,7 @@ def main() -> int:
     ap.add_argument("--glfw-lib", default=str(ROOT / "src/FeatherRender.Glfw/bin/Release/net10.0/osx-arm64/publish/libglfw.dylib"))
     ap.add_argument("--width", type=int, default=427)
     ap.add_argument("--height", type=int, default=240)
-    ap.add_argument("--backend", default="auto", choices=["auto", "headless", "cocoa"])
+    ap.add_argument("--backend", default="auto", choices=["auto", "headless", "sdl", "cocoa"])
     ap.add_argument("--scale", type=float, default=1.0)
     ap.add_argument("--seconds", type=float, default=0)
     ap.add_argument("--frames", type=int, default=0)
